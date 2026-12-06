@@ -35,9 +35,129 @@ Word-by-word sync with the music, inside a dark (or light, neon, retro...) edito
 
 ---
 
+## 📥 Installation
+
+### 1. What you need
+
+| Requirement | Required? | Notes |
+| --- | --- | --- |
+| **Python 3.9+** | ✅ Yes | [Download Python](https://www.python.org/downloads/). On Windows, tick **"Add Python to PATH"** during setup. |
+| **Internet connection** | ✅ First run only | Used to download Chromium, ffmpeg and the Whisper model automatically. |
+| **Git** | Optional | Only needed if you download with `git clone`. You can use the ZIP instead. |
+| Playwright + Chromium, ffmpeg, Whisper | 🤖 Automatic | Installed on first run. Manual steps are below in case something fails. |
+
+Check your Python version first:
+
+```bash
+python --version      # Windows
+python3 --version     # macOS / Linux
+```
+
+> On macOS and Linux, use `python3` and `pip3` wherever this README says `python` and `pip`. On Windows you can also use `py`.
+
+### 2. Download the project
+
+**Option A: Git (recommended, easy to update)**
+
+```bash
+git clone https://github.com/BalRpehh/lyric-code-video.git
+cd lyric-code-video
+```
+
+**Option B: ZIP (no Git needed)**
+
+1. Open the [repository page](https://github.com/BalRpehh/lyric-code-video).
+2. Click the green **Code** button, then **Download ZIP**.
+3. Extract the ZIP and open a terminal inside the extracted folder (`lyric-code-video-main`).
+
+### 3. Create a virtual environment (recommended)
+
+A virtual environment keeps this project's packages separate from the rest of your system.
+
+**Windows (PowerShell)**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+> If PowerShell blocks the script, run `Set-ExecutionPolicy -Scope Process Bypass` first, then activate again. In Command Prompt (CMD) use `.venv\Scripts\activate.bat` instead.
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+When it works, your terminal prompt starts with `(.venv)`.
+
+### 4. Install the dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+> Playwright + Chromium, ffmpeg and Whisper are set up automatically the first time you run the pipeline, so the first run takes longer. It is normal.
+
+### 5. Manual install (only if the automatic setup fails)
+
+**ffmpeg**
+
+| System | Command |
+| --- | --- |
+| Windows | `winget install ffmpeg` |
+| macOS | `brew install ffmpeg` |
+| Ubuntu / Debian | `sudo apt update && sudo apt install ffmpeg` |
+
+Check it with `ffmpeg -version`.
+
+**Playwright + Chromium**
+
+```bash
+pip install playwright
+playwright install chromium
+```
+
+On Linux you may also need system libraries: `playwright install-deps chromium`.
+
+### 6. Verify the installation
+
+```bash
+python scripts/pipeline.py presets
+```
+
+If you see the list of presets, you are ready to go. Want a deeper check? Run `pip install -r requirements-dev.txt` and then `python tests/smoke.py`, which renders every preset.
+
+### 7. Update to the latest version
+
+```bash
+git pull
+pip install -r requirements.txt
+```
+
+If you used the ZIP, download it again and replace the old folder.
+
+### Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| `python` is not recognized | Reinstall Python with **Add Python to PATH** ticked, or try `py` (Windows) / `python3` (macOS, Linux). |
+| `pip` is not recognized | Use `python -m pip install -r requirements.txt` instead. |
+| `ffmpeg` not found | Install it with the table in step 5, then **restart your terminal**. |
+| Chromium / Playwright errors | Run `playwright install chromium` (and `playwright install-deps chromium` on Linux). |
+| First run is very slow or seems stuck | It is downloading Chromium and the Whisper model. Wait for it and keep your internet on. |
+| Song path with spaces fails | Wrap the path in quotes: `"my song.mp3"`. |
+| Words in the video are wrong | Pass `--lyrics lyrics.txt --lang en` (or `id`) so your own wording is used. |
+| Fonts look different | Drop JetBrains Mono `.ttf` files into `resources/engine/fonts/`. |
+
+Still stuck? [Open an issue](https://github.com/BalRpehh/lyric-code-video/issues) and include your OS, Python version and the full error message.
+
+---
+
 ## 🚀 Quick start
 
-**Requirements:** Python 3.9+. Everything else (Playwright + Chromium, ffmpeg, Whisper) is installed automatically on first run.
+Finished the [installation](#-installation)? Then you only need three commands:
 
 ```bash
 # 1) Prepare: transcribes only the chosen part of the song,
