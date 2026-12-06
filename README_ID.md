@@ -35,9 +35,129 @@ Kata demi kata sinkron dengan musik, di dalam editor gelap (atau terang, neon, r
 
 ---
 
+## 📥 Instalasi
+
+### 1. Yang kamu butuhkan
+
+| Kebutuhan | Wajib? | Catatan |
+| --- | --- | --- |
+| **Python 3.9+** | ✅ Ya | [Unduh Python](https://www.python.org/downloads/). Di Windows, centang **"Add Python to PATH"** saat instalasi. |
+| **Koneksi internet** | ✅ Saat pertama kali jalan | Dipakai untuk mengunduh Chromium, ffmpeg, dan model Whisper secara otomatis. |
+| **Git** | Opsional | Hanya perlu kalau mengunduh dengan `git clone`. Bisa pakai ZIP saja. |
+| Playwright + Chromium, ffmpeg, Whisper | 🤖 Otomatis | Diinstal saat pertama kali dijalankan. Langkah manual ada di bawah kalau ada yang gagal. |
+
+Cek dulu versi Python-mu:
+
+```bash
+python --version      # Windows
+python3 --version     # macOS / Linux
+```
+
+> Di macOS dan Linux, pakai `python3` dan `pip3` di setiap tempat yang di README ini tertulis `python` dan `pip`. Di Windows kamu juga bisa memakai `py`.
+
+### 2. Unduh proyeknya
+
+**Opsi A: Git (disarankan, mudah di-update)**
+
+```bash
+git clone https://github.com/BalRpehh/lyric-code-video.git
+cd lyric-code-video
+```
+
+**Opsi B: ZIP (tanpa Git)**
+
+1. Buka [halaman repositori](https://github.com/BalRpehh/lyric-code-video).
+2. Klik tombol hijau **Code**, lalu **Download ZIP**.
+3. Ekstrak ZIP-nya dan buka terminal di dalam folder hasil ekstrak (`lyric-code-video-main`).
+
+### 3. Buat virtual environment (disarankan)
+
+Virtual environment menjaga paket proyek ini tetap terpisah dari sistem lainnya.
+
+**Windows (PowerShell)**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+> Kalau PowerShell memblokir skripnya, jalankan dulu `Set-ExecutionPolicy -Scope Process Bypass`, lalu aktifkan lagi. Di Command Prompt (CMD) pakai `.venv\Scripts\activate.bat`.
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Kalau berhasil, tampilan terminal-mu diawali `(.venv)`.
+
+### 4. Instal dependensi
+
+```bash
+pip install -r requirements.txt
+```
+
+> Playwright + Chromium, ffmpeg, dan Whisper disiapkan otomatis saat pipeline pertama kali dijalankan, jadi proses pertama akan lebih lama. Itu normal.
+
+### 5. Instal manual (hanya kalau otomatisnya gagal)
+
+**ffmpeg**
+
+| Sistem | Perintah |
+| --- | --- |
+| Windows | `winget install ffmpeg` |
+| macOS | `brew install ffmpeg` |
+| Ubuntu / Debian | `sudo apt update && sudo apt install ffmpeg` |
+
+Cek dengan `ffmpeg -version`.
+
+**Playwright + Chromium**
+
+```bash
+pip install playwright
+playwright install chromium
+```
+
+Di Linux kamu mungkin juga butuh pustaka sistem: `playwright install-deps chromium`.
+
+### 6. Pastikan instalasinya berhasil
+
+```bash
+python scripts/pipeline.py presets
+```
+
+Kalau daftar preset muncul, berarti siap dipakai. Mau cek lebih menyeluruh? Jalankan `pip install -r requirements-dev.txt` lalu `python tests/smoke.py`, yang merender semua preset.
+
+### 7. Update ke versi terbaru
+
+```bash
+git pull
+pip install -r requirements.txt
+```
+
+Kalau tadi memakai ZIP, unduh lagi dan ganti folder lamanya.
+
+### Pemecahan masalah
+
+| Masalah | Solusi |
+| --- | --- |
+| `python` tidak dikenali | Instal ulang Python dengan **Add Python to PATH** dicentang, atau coba `py` (Windows) / `python3` (macOS, Linux). |
+| `pip` tidak dikenali | Pakai `python -m pip install -r requirements.txt`. |
+| `ffmpeg` tidak ditemukan | Instal dengan tabel di langkah 5, lalu **restart terminal**. |
+| Error Chromium / Playwright | Jalankan `playwright install chromium` (dan `playwright install-deps chromium` di Linux). |
+| Proses pertama sangat lama atau terlihat macet | Sedang mengunduh Chromium dan model Whisper. Tunggu saja dan jaga internet tetap menyala. |
+| Path lagu yang ada spasinya gagal | Apit path dengan tanda kutip: `"lagu saya.mp3"`. |
+| Kata di video salah | Pakai `--lyrics lirik.txt --lang id` (atau `en`) supaya kata-katamu sendiri yang dipakai. |
+| Font tampil berbeda | Taruh file `.ttf` JetBrains Mono di `resources/engine/fonts/`. |
+
+Masih bermasalah? [Buka issue](https://github.com/BalRpehh/lyric-code-video/issues) dan sertakan OS, versi Python, dan pesan error lengkapnya.
+
+---
+
 ## 🚀 Mulai cepat
 
-**Kebutuhan:** Python 3.9+. Sisanya (Playwright + Chromium, ffmpeg, Whisper) diinstal otomatis saat pertama kali dijalankan.
+Sudah selesai [instalasi](#-instalasi)? Tinggal tiga perintah:
 
 ```bash
 # 1) Prepare: mentranskripsi hanya bagian lagu yang dipilih,
