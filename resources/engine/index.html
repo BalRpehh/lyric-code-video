@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  /* Optional: drop JetBrainsMono-Regular.ttf / -Bold.ttf / -Italic.ttf into ./fonts for the exact look. */
+  @font-face{font-family:'JetBrains Mono';src:url(fonts/JetBrainsMono-Regular.ttf);font-weight:400;font-style:normal}
+  @font-face{font-family:'JetBrains Mono';src:url(fonts/JetBrainsMono-Italic.ttf);font-weight:400;font-style:italic}
+  @font-face{font-family:'JetBrains Mono';src:url(fonts/JetBrainsMono-Bold.ttf);font-weight:700;font-style:normal}
+  html,body{margin:0;background:#000;overflow:hidden}
+  #root{position:relative}
+</style>
+<div id="root"></div>
+<script src="engine.js"></script>
+<script>
+  window.initLCV = async function (project) {
+    const root = document.getElementById('root');
+    root.style.width = project.width + 'px'; root.style.height = project.height + 'px';
+    try { await Promise.all([document.fonts.load("44px 'JetBrains Mono'"), document.fonts.load("italic 44px 'JetBrains Mono'")]); } catch (e) {}
+    await document.fonts.ready;
+    window.__lcv = LCV.create(project, root);
+    return window.__lcv.info;
+  };
+  window.renderAt = (t) => { window.__lcv.renderFrame(t); return true; };
+</script>

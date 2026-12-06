@@ -1,0 +1,26 @@
+{
+  "preset": "clean",
+  "title": "midnight example",
+  "file": "midnightExample.ts", "folder": "DEMO", "branch": "main", "otherTab": "demo.ts",
+  "audio": { "file": "song.mp3", "start": 0, "duration": 24 },
+  "size": { "width": 1080, "height": 1920, "fps": 30 },
+  "wrapper": { "head": "async function midnightExample(you) {", "tail": "}" },
+  "lines": [
+    { "chunks": [ { "text": "when(i.said(" }, { "text": "\"the city sleeps\"", "w": [0, 2] }, { "text": "))" } ] },
+    { "indent": 2, "chunks": [ { "text": ".but(" }, { "text": "i.stay.up", "w": [3, 6] }, { "text": ");" } ] },
+    { "blank": true },
+    { "chunks": [ { "text": "now.when(" }, { "text": "i.counting", "w": [7, 7] }, { "text": "(" }, { "text": "\"every light\"", "w": [8, 9] }, { "text": "))" } ] },
+    { "indent": 2, "chunks": [ { "text": ".that(" }, { "text": "\"fades\"", "w": [10, 11], "err": true }, { "text": ");" } ], "error": "light is not defined" },
+    { "blank": true },
+    { "chunks": [ { "text": "soWhat.if(" }, { "text": "you.call(me)", "w": [12, 15] }, { "text": ")" } ] },
+    { "indent": 2, "chunks": [ { "text": ".andYou.pickUp(" }, { "text": "\"back tonight\"", "w": [16, 17] }, { "text": ");" } ] },
+    { "chunks": [ { "text": "i.would(" }, { "text": "say", "w": [18, 20] }, { "text": ")" } ] },
+    { "indent": 2, "chunks": [ { "text": ".the(" }, { "text": "\"words again\"", "w": [21, 23] }, { "text": ");" } ] },
+    { "blank": true },
+    { "chunks": [ { "text": "return i.never(" }, { "text": "\"meant to leave\"", "w": [24, 28] }, { "text": ", you);" } ] },
+    { "indent": 2, "chunks": [ { "text": "// still here: " }, { "text": "\"goodbye\"", "w": [30, 30], "hl": true } ] }
+  ],
+  "events": [
+    { "type": "autocomplete", "t": 12.2, "dur": 1.6, "items": [ { "label": "\"words again\"", "detail": "lyric" }, { "label": "\"say it twice\"", "detail": "unused" }, { "label": "\"stay\"", "detail": "history" } ] }
+  ]
+}

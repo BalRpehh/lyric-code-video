@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+node_modules/
+out/
+*.mp4
+!docs/*.mp4
+video-*/
+resources/engine/fonts/
+resources/remotion-template/project.json
+resources/remotion-template/public/*
+!resources/remotion-template/public/.gitkeep
+.DS_Store

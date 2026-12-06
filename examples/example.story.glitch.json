@@ -1,0 +1,22 @@
+{
+  "preset": "glitch",
+  "title": "midnight example",
+  "file": "note_to_self.js",
+  "audio": { "file": "song.mp3", "start": 0, "duration": 24 },
+  "size": { "width": 1080, "height": 1920, "fps": 30 },
+  "wrapper": null,
+  "lines": [
+    { "indent": 0, "chunks": [ { "text": "// note to self: " }, { "text": "the city sleeps", "w": [0, 2] } ] },
+    { "indent": 0, "chunks": [ { "text": "never.hang(" }, { "text": "i.stay.up", "w": [3, 6] }, { "text": ");" } ] },
+    { "blank": true },
+    { "indent": 0, "chunks": [ { "text": "i.want(" }, { "text": "\"counting every light\"", "w": [7, 9] }, { "text": ");" } ] },
+    { "indent": 0, "chunks": [ { "text": "god: you.look(" }, { "text": "\"that fades\"", "w": [10, 11] }, { "text": ")" } ] },
+    { "blank": true },
+    { "indent": 0, "chunks": [ { "text": "when(" }, { "text": "you.call(me)", "w": [12, 15] }, { "text": ")" } ] },
+    { "indent": 0, "chunks": [ { "text": ".wish(" }, { "text": "\"back tonight\"", "w": [16, 17] }, { "text": ");" } ] },
+    { "indent": 0, "chunks": [ { "text": "i.would(" }, { "text": "say", "w": [18, 20] }, { "text": ")" } ] },
+    { "indent": 0, "chunks": [ { "text": "but.nice(" }, { "text": "\"the words again\"", "w": [21, 23] }, { "text": ")" } ] },
+    { "indent": 0, "chunks": [ { "text": "oh, we.can(" }, { "text": "never.leave", "w": [24, 28] }, { "text": ");" } ] },
+    { "indent": 0, "chunks": [ { "text": "goodbye", "w": [30, 30] } ] }
+  ]
+}

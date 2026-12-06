@@ -1,0 +1,344 @@
+{
+  "_doc": "Source of truth for all presets. Add your own: copy one, give it a new key, change colors/fx. 'extends' deep-merges over another preset. build_project.py embeds the resolved preset into project.json.",
+  "order": ["clean", "glitch", "light", "dracula", "nord", "gruvbox", "monokai", "synthwave", "cyberpunk", "mac", "pastel", "terminal", "matrix", "amber", "vim"],
+  "presets": {
+
+    "clean": {
+      "label": "Clean (VS Code dark)",
+      "description": "Tidy VS Code look: white bar cursor, reflection, autocomplete, red squiggles, zoom-out to the terminal. Matches reference video 1.",
+      "family": "ide", "layout": "ide", "dark": true,
+      "bg": "#04040a", "panel": "#07080f",
+      "font": {"size": 44, "lineH": 74, "charsAcross": 24},
+      "view": {"xAnchor": 0.64, "yAnchor": 0.48},
+      "cursor": {"type": "bar", "color": "#ffffff"},
+      "colors": {
+        "text": "#cfd6e6", "head": "#d46bf0", "var": "#b794ff", "prop": "#3aa6e8", "kw": "#c678ff",
+        "str": "#a6d96b", "num": "#f0a050", "com": "#d8c870", "pun": "#7f8fa8", "brace": "#f5b942",
+        "out": "#9aa4b2", "prompt": "#5b6580",
+        "ln": "#394159", "lnActive": "#9fb4d8", "band": "rgba(70,120,220,.12)", "bar": "#3b82f6", "err": "#ff4d5e", "hl": "#3b82f6"
+      },
+      "ui": {
+        "chrome": "#8b95ad", "tabText": "#707a92", "tabOn": "#e6ebf7", "tabOnBg": "#0c0f18", "border": "#141826", "badge": "#2f74c0",
+        "panelBorder": "rgba(255,255,255,.07)", "termBg": "#06070c", "termText": "#aab3c8", "termDim": "#5b6580", "termBorder": "#1a1f2f",
+        "popupBg": "#10131c", "popupBorder": "#2b3550", "popupText": "#aeb8cf", "popupSelBg": "#1f4fa8", "popupSelText": "#ffffff",
+        "winTitle": "#6b7590"
+      },
+      "fx": {"reflection": true, "scanlines": 0, "vignette": 0.72, "vignetteRGB": "0,0,0", "glow": 0, "crt": 0, "flicker": 0, "rain": false, "grid": false, "dofPx": 0, "mb": 0.35},
+      "cam": {"tilt": {"y": 5, "x": 3, "z": 1.2}, "drift": 10, "shake": 0, "kick": 0.8, "punch": 0.02},
+      "defaults": {"camera": "ide", "events": "none"},
+      "draft": {"wrapper": true, "ext": ".ts"}
+    },
+
+    "glitch": {
+      "label": "Glitch (red cursor, blur, bug)",
+      "description": "Nervous internal monologue: red block cursor, depth-of-field, whip blur, RGB split, 'not responding' popup, beetle, camera LED. Matches reference video 2.",
+      "family": "glitch", "layout": "bare", "dark": true,
+      "bg": "#020203", "panel": "#020203",
+      "font": {"size": 44, "lineH": 78, "charsAcross": 16},
+      "view": {"xAnchor": 0.66, "yAnchor": 0.5},
+      "cursor": {"type": "block", "color": "#ff1830"},
+      "colors": {
+        "text": "#f4f4f4", "head": "#ff2a40", "var": "#f4f4f4", "prop": "#9db9ff", "kw": "#ff2a40",
+        "str": "#ffb36b", "num": "#ffb36b", "com": "#6c7380", "pun": "#8a8f9a", "brace": "#8a8f9a",
+        "out": "#8a8f9a", "prompt": "#8a8f9a",
+        "ln": "#3a3d46", "lnActive": "#8a8f9a", "band": "rgba(255,255,255,.05)", "bar": "transparent", "err": "#ff2a40", "hl": "#ff2a40"
+      },
+      "ui": {
+        "chrome": "#4a4f5c", "tabText": "#4a4f5c", "tabOn": "#e6e6e6", "tabOnBg": "#0c0c10", "border": "#14141a", "badge": "#2f74c0",
+        "panelBorder": "rgba(255,255,255,.04)", "termBg": "#06060a", "termText": "#aab3c8", "termDim": "#5b6580", "termBorder": "#1a1a22",
+        "popupBg": "#10131c", "popupBorder": "#2b3550", "popupText": "#aeb8cf", "popupSelBg": "#1f4fa8", "popupSelText": "#ffffff",
+        "winTitle": "#4a4f5c"
+      },
+      "fx": {"reflection": false, "scanlines": 0.035, "vignette": 0.72, "vignetteRGB": "0,0,0", "glow": 0, "crt": 0, "flicker": 0, "rain": false, "grid": false, "dofPx": 2.6, "mb": 1},
+      "cam": {"tilt": {"y": 9, "x": 6, "z": 3.5}, "drift": 22, "shake": 5, "kick": 3, "punch": 0.04},
+      "defaults": {"camera": "short", "events": "glitch-full"},
+      "draft": {"wrapper": false, "ext": ".js"}
+    },
+
+    "light": {
+      "extends": "clean",
+      "label": "Light (GitHub light)",
+      "description": "Bright, clean daylight editor. Good for calm, happy or acoustic songs.",
+      "dark": false, "bg": "#eceff4", "panel": "#ffffff",
+      "cursor": {"type": "bar", "color": "#0969da"},
+      "colors": {
+        "text": "#24292f", "head": "#8250df", "var": "#953800", "prop": "#0550ae", "kw": "#cf222e",
+        "str": "#116329", "num": "#0550ae", "com": "#6e7781", "pun": "#57606a", "brace": "#bf8700",
+        "out": "#57606a", "prompt": "#8c959f",
+        "ln": "#b5bcc6", "lnActive": "#57606a", "band": "rgba(9,105,218,.08)", "bar": "#0969da", "err": "#cf222e", "hl": "#0969da"
+      },
+      "ui": {
+        "chrome": "#57606a", "tabText": "#6e7781", "tabOn": "#24292f", "tabOnBg": "#ffffff", "border": "#d0d7de", "badge": "#0969da",
+        "panelBorder": "rgba(0,0,0,.10)", "termBg": "#f6f8fa", "termText": "#24292f", "termDim": "#8c959f", "termBorder": "#d0d7de",
+        "popupBg": "#ffffff", "popupBorder": "#d0d7de", "popupText": "#24292f", "popupSelBg": "#0969da", "popupSelText": "#ffffff",
+        "winTitle": "#8c959f"
+      },
+      "fx": {"reflection": false, "vignette": 0.22, "vignetteRGB": "90,90,110", "mb": 0.3},
+      "cam": {"tilt": {"y": 4, "x": 2.4, "z": 1}, "drift": 8, "kick": 0.6}
+    },
+
+    "dracula": {
+      "extends": "clean",
+      "label": "Dracula",
+      "description": "Purple-pink Dracula palette. Moody, romantic or night songs.",
+      "bg": "#14151d", "panel": "#282a36",
+      "cursor": {"type": "bar", "color": "#f8f8f2"},
+      "colors": {
+        "text": "#f8f8f2", "head": "#ff79c6", "var": "#ffb86c", "prop": "#8be9fd", "kw": "#ff79c6",
+        "str": "#f1fa8c", "num": "#bd93f9", "com": "#6272a4", "pun": "#a0a5c0", "brace": "#ffb86c",
+        "out": "#a0a5c0", "prompt": "#6272a4",
+        "ln": "#4b4f66", "lnActive": "#c0c4de", "band": "rgba(189,147,249,.13)", "bar": "#bd93f9", "err": "#ff5555", "hl": "#bd93f9"
+      },
+      "ui": {
+        "chrome": "#8f93b0", "tabText": "#7b7f9e", "tabOn": "#f8f8f2", "tabOnBg": "#282a36", "border": "#1e1f29", "badge": "#bd93f9",
+        "panelBorder": "rgba(255,255,255,.08)", "termBg": "#1e1f29", "termText": "#d6d8e8", "termDim": "#6272a4", "termBorder": "#343746",
+        "popupBg": "#21222c", "popupBorder": "#44475a", "popupText": "#d6d8e8", "popupSelBg": "#44475a", "popupSelText": "#ffffff",
+        "winTitle": "#6272a4"
+      }
+    },
+
+    "nord": {
+      "extends": "clean",
+      "label": "Nord",
+      "description": "Cold arctic blue-grey. Calm, melancholic, winter songs.",
+      "bg": "#1b2029", "panel": "#2e3440",
+      "cursor": {"type": "bar", "color": "#eceff4"},
+      "colors": {
+        "text": "#d8dee9", "head": "#81a1c1", "var": "#d8dee9", "prop": "#88c0d0", "kw": "#81a1c1",
+        "str": "#a3be8c", "num": "#b48ead", "com": "#616e88", "pun": "#8892a6", "brace": "#ebcb8b",
+        "out": "#8892a6", "prompt": "#616e88",
+        "ln": "#4c566a", "lnActive": "#d8dee9", "band": "rgba(136,192,208,.11)", "bar": "#88c0d0", "err": "#bf616a", "hl": "#88c0d0"
+      },
+      "ui": {
+        "chrome": "#8892a6", "tabText": "#7b869b", "tabOn": "#eceff4", "tabOnBg": "#2e3440", "border": "#242933", "badge": "#5e81ac",
+        "panelBorder": "rgba(255,255,255,.07)", "termBg": "#242933", "termText": "#d8dee9", "termDim": "#616e88", "termBorder": "#3b4252",
+        "popupBg": "#272c36", "popupBorder": "#434c5e", "popupText": "#d8dee9", "popupSelBg": "#4c566a", "popupSelText": "#ffffff",
+        "winTitle": "#616e88"
+      }
+    },
+
+    "gruvbox": {
+      "extends": "clean",
+      "label": "Gruvbox",
+      "description": "Warm retro browns and oranges. Nostalgic, folk, vintage songs.",
+      "bg": "#121415", "panel": "#282828",
+      "cursor": {"type": "bar", "color": "#ebdbb2"},
+      "colors": {
+        "text": "#ebdbb2", "head": "#fe8019", "var": "#83a598", "prop": "#fabd2f", "kw": "#fb4934",
+        "str": "#b8bb26", "num": "#d3869b", "com": "#928374", "pun": "#a89984", "brace": "#fabd2f",
+        "out": "#a89984", "prompt": "#928374",
+        "ln": "#504945", "lnActive": "#d5c4a1", "band": "rgba(250,189,47,.10)", "bar": "#fabd2f", "err": "#fb4934", "hl": "#fabd2f"
+      },
+      "ui": {
+        "chrome": "#a89984", "tabText": "#928374", "tabOn": "#ebdbb2", "tabOnBg": "#282828", "border": "#1d2021", "badge": "#d79921",
+        "panelBorder": "rgba(255,255,255,.07)", "termBg": "#1d2021", "termText": "#ebdbb2", "termDim": "#928374", "termBorder": "#3c3836",
+        "popupBg": "#1d2021", "popupBorder": "#504945", "popupText": "#ebdbb2", "popupSelBg": "#665c54", "popupSelText": "#ffffff",
+        "winTitle": "#928374"
+      }
+    },
+
+    "monokai": {
+      "extends": "clean",
+      "label": "Monokai",
+      "description": "Classic Monokai: pink keywords, green calls, cyan properties. Energetic pop and rock.",
+      "bg": "#141510", "panel": "#272822",
+      "cursor": {"type": "bar", "color": "#f8f8f0"},
+      "colors": {
+        "text": "#f8f8f2", "head": "#a6e22e", "var": "#fd971f", "prop": "#66d9ef", "kw": "#f92672",
+        "str": "#e6db74", "num": "#ae81ff", "com": "#75715e", "pun": "#c0c0b0", "brace": "#f8f8f2",
+        "out": "#a8a89a", "prompt": "#75715e",
+        "ln": "#4a4a40", "lnActive": "#c8c8b8", "band": "rgba(166,226,46,.09)", "bar": "#a6e22e", "err": "#f92672", "hl": "#66d9ef"
+      },
+      "ui": {
+        "chrome": "#a8a89a", "tabText": "#8a8a7c", "tabOn": "#f8f8f2", "tabOnBg": "#272822", "border": "#1c1d19", "badge": "#66d9ef",
+        "panelBorder": "rgba(255,255,255,.07)", "termBg": "#1c1d19", "termText": "#e0e0d0", "termDim": "#75715e", "termBorder": "#3e3d32",
+        "popupBg": "#1c1d19", "popupBorder": "#49483e", "popupText": "#e0e0d0", "popupSelBg": "#49483e", "popupSelText": "#ffffff",
+        "winTitle": "#75715e"
+      }
+    },
+
+    "synthwave": {
+      "extends": "clean",
+      "label": "Synthwave (neon sunset)",
+      "description": "Neon text with glow over a retro sunset and a moving perspective grid. Synth-pop, 80s, electronic.",
+      "bg": "#0b0221", "panel": "rgba(14,5,32,.74)",
+      "cursor": {"type": "bar", "color": "#36f9f6"},
+      "colors": {
+        "text": "#f4eeff", "head": "#ff7edb", "var": "#f4eeff", "prop": "#36f9f6", "kw": "#fede5d",
+        "str": "#ff8b39", "num": "#f97e72", "com": "#848bbd", "pun": "#b6a0e0", "brace": "#fede5d",
+        "out": "#b6a0e0", "prompt": "#848bbd",
+        "ln": "#5a4a8a", "lnActive": "#d9c8ff", "band": "rgba(255,126,219,.14)", "bar": "#ff7edb", "err": "#fe4450", "hl": "#ff7edb"
+      },
+      "ui": {
+        "chrome": "#a58fd8", "tabText": "#8c78c0", "tabOn": "#ffffff", "tabOnBg": "rgba(40,12,70,.8)", "border": "#3a1f66", "badge": "#ff7edb",
+        "panelBorder": "rgba(255,126,219,.35)", "termBg": "rgba(10,3,28,.85)", "termText": "#e8dcff", "termDim": "#848bbd", "termBorder": "#3a1f66",
+        "popupBg": "#1a0b38", "popupBorder": "#ff7edb", "popupText": "#e8dcff", "popupSelBg": "#ff7edb", "popupSelText": "#1a0b38",
+        "winTitle": "#848bbd"
+      },
+      "fx": {"reflection": true, "vignette": 0.5, "glow": 14, "grid": true, "scanlines": 0.03, "mb": 0.5},
+      "cam": {"tilt": {"y": 6, "x": 4, "z": 1.6}, "drift": 14, "kick": 1.2, "punch": 0.03}
+    },
+
+    "cyberpunk": {
+      "extends": "glitch",
+      "label": "Cyberpunk (yellow & cyan)",
+      "description": "Neon yellow cursor, cyan and hot-pink text, scanlines and glitch bursts. Rap, EDM, dark pop.",
+      "bg": "#07070d", "panel": "#07070d",
+      "cursor": {"type": "block", "color": "#fcee0a"},
+      "colors": {
+        "text": "#eaf6ff", "head": "#fcee0a", "var": "#eaf6ff", "prop": "#00f0ff", "kw": "#fcee0a",
+        "str": "#ff2a6d", "num": "#fcee0a", "com": "#5c5f77", "pun": "#7d85a8", "brace": "#7d85a8",
+        "out": "#7d85a8", "prompt": "#7d85a8",
+        "ln": "#33364d", "lnActive": "#8a92b8", "band": "rgba(0,240,255,.06)", "bar": "transparent", "err": "#ff2a6d", "hl": "#fcee0a"
+      },
+      "fx": {"glow": 9, "scanlines": 0.06, "dofPx": 2.2, "mb": 0.85},
+      "cam": {"tilt": {"y": 8, "x": 5, "z": 3}, "shake": 4},
+      "defaults": {"camera": "short", "events": "glitch-light"}
+    },
+
+    "mac": {
+      "extends": "clean",
+      "label": "Mac window (aesthetic)",
+      "description": "A macOS-style window with traffic lights floating over a peach-lavender wallpaper. The zoom-out shows the whole window. Lo-fi, chill, aesthetic edits.",
+      "layout": "window", "bg": "#a18cd1",
+      "bgCss": "linear-gradient(135deg,#ff9a9e 0%,#fad0c4 38%,#c4a7e7 72%,#8fa4f0 100%)",
+      "panel": "#1e2029",
+      "cursor": {"type": "bar", "color": "#ffffff"},
+      "colors": {
+        "text": "#abb2bf", "head": "#c678dd", "var": "#e06c75", "prop": "#61afef", "kw": "#c678dd",
+        "str": "#98c379", "num": "#d19a66", "com": "#5c6370", "pun": "#7f848e", "brace": "#e5c07b",
+        "out": "#7f848e", "prompt": "#5c6370",
+        "ln": "#454b58", "lnActive": "#abb2bf", "band": "rgba(97,175,239,.12)", "bar": "#61afef", "err": "#e06c75", "hl": "#61afef"
+      },
+      "ui": {
+        "chrome": "#7f848e", "tabText": "#7f848e", "tabOn": "#e6e6e6", "tabOnBg": "#1e2029", "border": "#2c313c", "badge": "#61afef",
+        "panelBorder": "rgba(255,255,255,.10)", "termBg": "#181a21", "termText": "#abb2bf", "termDim": "#5c6370", "termBorder": "#2c313c",
+        "popupBg": "#21252b", "popupBorder": "#3a3f4b", "popupText": "#abb2bf", "popupSelBg": "#2c5282", "popupSelText": "#ffffff",
+        "winTitle": "#7f848e"
+      },
+      "fx": {"reflection": false, "vignette": 0.18, "vignetteRGB": "60,30,90", "mb": 0.3},
+      "cam": {"tilt": {"y": 5, "x": 3, "z": 1}, "drift": 12, "kick": 0.6}
+    },
+
+    "pastel": {
+      "extends": "mac",
+      "label": "Pastel (soft pink window)",
+      "description": "Light pastel window on a pink-blue gradient. Cute, sweet, K-pop / indie-pop vibes.",
+      "dark": false, "bg": "#ffd6e8",
+      "bgCss": "linear-gradient(160deg,#ffd6e8 0%,#e9d9ff 50%,#cfe3ff 100%)",
+      "panel": "#fffafc",
+      "cursor": {"type": "bar", "color": "#d6409f"},
+      "colors": {
+        "text": "#4a4458", "head": "#d6409f", "var": "#7c5cff", "prop": "#2f9be0", "kw": "#d6409f",
+        "str": "#2fa86b", "num": "#e8833a", "com": "#a79bb0", "pun": "#8f8a9c", "brace": "#e0a526",
+        "out": "#8f8a9c", "prompt": "#c9bfd6",
+        "ln": "#cfc6dc", "lnActive": "#8f8a9c", "band": "rgba(214,64,159,.08)", "bar": "#d6409f", "err": "#e5484d", "hl": "#d6409f"
+      },
+      "ui": {
+        "chrome": "#8f8a9c", "tabText": "#a79bb0", "tabOn": "#4a4458", "tabOnBg": "#ffffff", "border": "#eadff0", "badge": "#d6409f",
+        "panelBorder": "rgba(120,80,160,.18)", "termBg": "#f8f1fb", "termText": "#4a4458", "termDim": "#a79bb0", "termBorder": "#eadff0",
+        "popupBg": "#ffffff", "popupBorder": "#eadff0", "popupText": "#4a4458", "popupSelBg": "#d6409f", "popupSelText": "#ffffff",
+        "winTitle": "#a79bb0"
+      },
+      "fx": {"vignette": 0.12, "vignetteRGB": "150,100,170"}
+    },
+
+    "terminal": {
+      "extends": "clean",
+      "label": "Terminal (zsh)",
+      "description": "A shell: lyrics typed as commands (echo, git commit, grep...) with their output printed under each command.",
+      "family": "term", "layout": "term",
+      "bg": "#07090c", "panel": "#0c0f13",
+      "font": {"size": 44, "lineH": 76, "charsAcross": 20},
+      "cursor": {"type": "block", "color": "#d7dde6"},
+      "colors": {
+        "text": "#d7dde6", "head": "#57c7ff", "var": "#f3f99d", "prop": "#ff6ac1", "kw": "#ff6ac1",
+        "str": "#f3f99d", "num": "#ff9f43", "com": "#686f9a", "pun": "#a8b0c0", "brace": "#a8b0c0",
+        "out": "#8f99a8", "prompt": "#5af78e",
+        "ln": "#5af78e", "lnActive": "#5af78e", "band": "rgba(255,255,255,.04)", "bar": "transparent", "err": "#ff5c57", "hl": "#57c7ff"
+      },
+      "ui": {
+        "chrome": "#8f99a8", "tabText": "#8f99a8", "tabOn": "#d7dde6", "tabOnBg": "#0c0f13", "border": "#1a2028", "badge": "#57c7ff",
+        "panelBorder": "rgba(255,255,255,.09)", "termBg": "#0c0f13", "termText": "#d7dde6", "termDim": "#686f9a", "termBorder": "#1a2028",
+        "popupBg": "#10131c", "popupBorder": "#2b3550", "popupText": "#aeb8cf", "popupSelBg": "#1f4fa8", "popupSelText": "#ffffff",
+        "winTitle": "#8f99a8"
+      },
+      "fx": {"reflection": false, "vignette": 0.6, "scanlines": 0.02, "mb": 0.3},
+      "cam": {"tilt": {"y": 4, "x": 2.5, "z": 1}, "drift": 10, "kick": 0.7},
+      "defaults": {"camera": "short", "events": "none"},
+      "draft": {"wrapper": false, "ext": ".sh"}
+    },
+
+    "matrix": {
+      "extends": "terminal",
+      "label": "Matrix (green rain)",
+      "description": "Green phosphor shell over falling character rain. Hacker, dark, techno, cinematic songs.",
+      "bg": "#000300", "panel": "rgba(0,8,2,.62)",
+      "cursor": {"type": "block", "color": "#00ff41"},
+      "colors": {
+        "text": "#b8ffc8", "head": "#00ff41", "var": "#c8ffd6", "prop": "#7dffa0", "kw": "#00ff41",
+        "str": "#9dffb3", "num": "#7dffa0", "com": "#2a7a45", "pun": "#4fbf6f", "brace": "#4fbf6f",
+        "out": "#39d36a", "prompt": "#00ff41",
+        "ln": "#00ff41", "lnActive": "#00ff41", "band": "rgba(0,255,65,.06)", "bar": "transparent", "err": "#ff4d5e", "hl": "#00ff41"
+      },
+      "ui": {
+        "chrome": "#39d36a", "tabText": "#2a7a45", "tabOn": "#b8ffc8", "tabOnBg": "#001a06", "border": "#0b3a1a", "badge": "#00ff41",
+        "panelBorder": "rgba(0,255,65,.35)", "termBg": "#001a06", "termText": "#b8ffc8", "termDim": "#2a7a45", "termBorder": "#0b3a1a",
+        "popupBg": "#001a06", "popupBorder": "#00ff41", "popupText": "#b8ffc8", "popupSelBg": "#00ff41", "popupSelText": "#001a06",
+        "winTitle": "#2a7a45"
+      },
+      "fx": {"vignette": 0.7, "scanlines": 0.05, "glow": 10, "rain": true, "mb": 0.4},
+      "defaults": {"camera": "short", "events": "glitch-light"}
+    },
+
+    "amber": {
+      "extends": "terminal",
+      "label": "Amber CRT (retro monitor)",
+      "description": "Old amber phosphor monitor with scanlines, glow, a rolling bar and slight flicker. Retro, vintage, oldies.",
+      "bg": "#0a0600", "panel": "#120a02",
+      "cursor": {"type": "block", "color": "#ffb000"},
+      "colors": {
+        "text": "#ffb000", "head": "#ffcc33", "var": "#ffb000", "prop": "#ffa000", "kw": "#ffcc33",
+        "str": "#ffd36b", "num": "#ffa000", "com": "#8a5a00", "pun": "#c98a00", "brace": "#c98a00",
+        "out": "#d99500", "prompt": "#ffcc33",
+        "ln": "#ffcc33", "lnActive": "#ffcc33", "band": "rgba(255,176,0,.07)", "bar": "transparent", "err": "#ff6a3d", "hl": "#ffcc33"
+      },
+      "ui": {
+        "chrome": "#c98a00", "tabText": "#8a5a00", "tabOn": "#ffcc33", "tabOnBg": "#120a02", "border": "#3a2400", "badge": "#ffb000",
+        "panelBorder": "rgba(255,176,0,.35)", "termBg": "#120a02", "termText": "#ffb000", "termDim": "#8a5a00", "termBorder": "#3a2400",
+        "popupBg": "#120a02", "popupBorder": "#ffb000", "popupText": "#ffb000", "popupSelBg": "#ffb000", "popupSelText": "#120a02",
+        "winTitle": "#8a5a00"
+      },
+      "fx": {"vignette": 0.9, "scanlines": 0.12, "glow": 9, "crt": 1, "flicker": 0.04, "mb": 0.3},
+      "cam": {"tilt": {"y": 3, "x": 2, "z": 0.6}, "drift": 8, "kick": 0.5},
+      "defaults": {"camera": "short", "events": "none"}
+    },
+
+    "vim": {
+      "extends": "clean",
+      "label": "Vim (Tokyo Night)",
+      "description": "Neovim in insert mode: relative line numbers, live status line with line:col, '-- INSERT --'. For developers and nerdy edits.",
+      "family": "vim", "layout": "vim",
+      "bg": "#0e0f16", "panel": "#1a1b26",
+      "font": {"size": 44, "lineH": 74, "charsAcross": 22},
+      "cursor": {"type": "bar", "color": "#c0caf5"},
+      "colors": {
+        "text": "#c0caf5", "head": "#bb9af7", "var": "#e0af68", "prop": "#7aa2f7", "kw": "#9d7cd8",
+        "str": "#9ece6a", "num": "#ff9e64", "com": "#565f89", "pun": "#89ddff", "brace": "#e0af68",
+        "out": "#7a88cf", "prompt": "#565f89",
+        "ln": "#3b4261", "lnActive": "#e0af68", "band": "rgba(122,162,247,.10)", "bar": "transparent", "err": "#f7768e", "hl": "#7aa2f7"
+      },
+      "ui": {
+        "chrome": "#7a88cf", "tabText": "#565f89", "tabOn": "#c0caf5", "tabOnBg": "#1a1b26", "border": "#16161e", "badge": "#7aa2f7",
+        "panelBorder": "rgba(255,255,255,0)", "termBg": "#16161e", "termText": "#c0caf5", "termDim": "#565f89", "termBorder": "#292e42",
+        "popupBg": "#16161e", "popupBorder": "#3b4261", "popupText": "#a9b1d6", "popupSelBg": "#364a82", "popupSelText": "#ffffff",
+        "winTitle": "#565f89",
+        "hudBg": "#1f2335", "hudText": "#7a88cf", "modeBg": "#9ece6a", "modeText": "#16161e"
+      },
+      "fx": {"reflection": false, "vignette": 0.55, "mb": 0.3},
+      "cam": {"tilt": {"y": 4, "x": 2.5, "z": 1}, "drift": 9, "kick": 0.6},
+      "defaults": {"camera": "short", "events": "none"},
+      "draft": {"wrapper": false, "ext": ".js"}
+    }
+  }
+}
