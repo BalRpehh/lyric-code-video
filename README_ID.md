@@ -183,6 +183,25 @@ python scripts/pipeline.py render --workdir "video-lagu"
 
 ---
 
+## 🌐 Pakai di browser (bisa di HP)
+
+Tanpa Python, tanpa instal. Buka aplikasi web, pilih lagu, tempel lirik, ketuk mengikuti lagu, lalu ekspor `.mp4`:
+
+**https://balrpehh.github.io/lyric-code-video/web/**
+
+| | Aplikasi web | Command line / skill agent |
+| --- | --- | --- |
+| Instalasi | tidak ada | Python + dependensi |
+| HP | ✅ (disarankan Chrome Android) | ❌ |
+| Timing kata | ketuk (akurat), Otomatis (AI, eksperimental) atau Rata | otomatis dengan Whisper |
+| Kualitas | 540p / 720p / 1080p, dirender di browser | 1080p, dirender ffmpeg |
+
+Semua berjalan di perangkatmu, tidak ada yang diunggah. Biarkan layar tetap menyala saat merender. Browser perlu WebCodecs (Chrome, Edge, Chrome Android atau Safari terbaru).
+
+> Mau di-host sendiri: *Settings → Pages → Deploy from a branch → `main` / `(root)`*, lalu buka `/web/`.
+
+---
+
 ## 🤖 Dipakai sebagai skill agent
 
 Salin folder ini (yang berisi `SKILL.md`) ke:

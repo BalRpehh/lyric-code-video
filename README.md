@@ -29,6 +29,7 @@ Word-by-word sync with the music, inside a dark (or light, neon, retro...) edito
 - 🎯 **Word-accurate sync**: speech recognition ([Whisper](https://github.com/openai/whisper)) finds when each word is sung. If you provide the lyrics, **your wording is used** and only the timing comes from the audio.
 - 🎬 **Cinematic effects**: tilting camera, zoom-outs, glitches, error squiggles, highlights and autocomplete popups.
 - ⚡ **One command per stage**: no video editor needed. The output is a `1080x1920`, `30 fps` `.mp4` with your audio, ready for TikTok, Reels and Shorts.
+- 🌐 **Web app for phones**: no install, runs in the browser ([try it](#-use-it-in-your-browser-works-on-phones)).
 - 🤖 **Works as an agent skill** for coding agents (Google Antigravity, Claude Code) or as a plain **command line tool**.
 - 💻 **Cross-platform**: Windows, macOS and Linux.
 - 🛠️ **Fully hackable**: edit `story.json` to change the code text and effects, or override any style value.
@@ -180,6 +181,25 @@ python scripts/pipeline.py render --workdir "video-song"
 | `--lang` | Language code of the song (e.g. `en`, `id`) |
 
 > 💡 Between steps 1 and 2 you can edit `video-song/story.json` to improve the code text. Just keep the `"w"` word ranges intact.
+
+---
+
+## 🌐 Use it in your browser (works on phones)
+
+No Python, no install. Open the web app, pick your song, paste the lyrics, tap along to the beat and export an `.mp4`:
+
+**https://balrpehh.github.io/lyric-code-video/web/**
+
+| | Web app | Command line / agent skill |
+| --- | --- | --- |
+| Install | none | Python + dependencies |
+| Phone | ✅ (Chrome on Android recommended) | ❌ |
+| Word timing | tap along (accurate), Auto (AI, experimental) or Even | automatic with Whisper |
+| Quality | 540p / 720p / 1080p, rendered in your browser | 1080p, rendered by ffmpeg |
+
+Everything runs on your device, nothing is uploaded. Keep the screen on while it renders. The browser needs WebCodecs (recent Chrome, Edge, Android Chrome or Safari).
+
+> To host it yourself: *Settings → Pages → Deploy from a branch → `main` / `(root)`*, then open `/web/`.
 
 ---
 

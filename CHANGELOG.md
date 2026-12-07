@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0
+- **Web app (`web/`)**: make the video in the browser, on a phone or a computer, nothing to install and nothing uploaded. Choose song and lyrics, tap along (or Auto/Even) for timing, preview and export an MP4 (H.264, plus AAC audio where the browser supports it).
+- The web app reuses the same `engine.js` and `presets.json`; the lyrics-to-code logic is ported to JavaScript and checked against the Python scripts in CI (`tests/web_core_test.js`).
+
 ## 2.0.0
 - 15 presets: clean, glitch, light, dracula, nord, gruvbox, monokai, synthwave, cyberpunk, mac, pastel, terminal, matrix, amber, vim. Defined in `resources/engine/presets.json` (theme, layout, effects, camera), extendable.
 - New layouts: window (macOS), terminal (commands + output rows), vim (relative numbers, live status line), plus effects: neon glow, synthwave sun and grid, matrix rain, CRT scanlines/roll/flicker.

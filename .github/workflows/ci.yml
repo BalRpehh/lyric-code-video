@@ -18,3 +18,5 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Smoke test (all presets)
         run: python tests/smoke.py
+      - name: Web app core matches the Python scripts
+        run: node tests/web_core_test.js
