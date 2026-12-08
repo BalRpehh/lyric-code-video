@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Web app UI redesign**: studio-style layout with a sticky live preview, waveform selection, preset swatches, step progress, drag-and-drop audio, bilingual copy, a full-screen tap-sync mode and a cleaner mobile experience. The new UI lives in `web/index.html`, `web/studio.css` and `web/app.js`.
+
 ## 2.1.0
 - **Web app (`web/`)**: make the video in the browser, on a phone or a computer, nothing to install and nothing uploaded. Choose song and lyrics, tap along (or Auto/Even) for timing, preview and export an MP4 (H.264, plus AAC audio where the browser supports it).
 - Web app splits long lyric lines into short phrases (about 5 words) so the code stays readable, and `tests/web_smoke.py` exports a real MP4 in headless Chromium in CI.
