@@ -428,18 +428,13 @@
 
   // ------------------------------------------------------------------ align_lyrics.py
   const normW = (s) => s.toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}_']+/gu, '');
-  function parseLyrics(text) {
+  function parseLyrics(text, split) {
     const lyric = []; let li = 0;
-    for (const raw of text.split(/\r?\n/)) {
-      const line = raw.trim();
-      if (!line || /^\[.*\]$/.test(line)) continue;
-      for (const w of line.split(/\s+/)) if (normW(w)) lyric.push([w, li]);
-      li += 1;
-    }
+    for (const ws of linesOf(text, split)) { for (const w of ws) lyric.push([w, li]); li += 1; }
     return lyric;
   }
-  function alignLyrics(lyricText, asr) {
-    const lyric = parseLyrics(lyricText);
+  function alignLyrics(lyricText, asr, opts) {
+    const lyric = parseLyrics(lyricText, opts && opts.split);
     const A = asr.map((w) => normW(w.w)), B = lyric.map(([w]) => normW(w));
     const t0 = new Array(B.length).fill(null), t1 = new Array(B.length).fill(null);
     let matched = 0;
@@ -461,10 +456,45 @@
   }
 
   // ------------------------------------------------------------------ timing helpers for the app (no ASR)
-  function linesOf(text) {
+  // Break a long lyric line into short phrases (<= ~5 words) so each code line stays readable:
+  // 1) after punctuation  2) before a Capital that starts a new phrase  3) evenly as a last resort.
+  const IWORD = /^I(['\u2019](m|ll|ve|d))?$/;
+  function splitPhrases(ws, maxW) {
+    maxW = maxW || 5;
+    if (ws.length <= maxW + 1) return [ws];
+    const segs = []; let cur = [];
+    ws.forEach((w, i) => { cur.push(w); if (/[,;:.!?\u2026\u2014\u2013]$/.test(w) && i < ws.length - 1) { segs.push(cur); cur = []; } });
+    if (cur.length) segs.push(cur);
+    const isCap = (w) => { const c = w.replace(/^[^\p{L}]+/u, ''); return /^\p{Lu}/u.test(c) && !IWORD.test(c.replace(/[^\p{L}'\u2019]+$/u, '')); };
+    const out = [];
+    for (const seg of segs) {
+      if (seg.length <= maxW + 1) { out.push(seg); continue; }
+      const caps = seg.slice(1).filter(isCap).length;
+      let parts = [seg];
+      if (caps && caps / seg.length < 0.5) {
+        parts = []; let c = [];
+        seg.forEach((w, i) => { if (i > 0 && isCap(w) && c.length >= 2) { parts.push(c); c = []; } c.push(w); });
+        if (c.length) parts.push(c);
+      }
+      for (const p of parts) {
+        if (p.length <= maxW + 1) { out.push(p); continue; }
+        const k = Math.ceil(p.length / maxW), base = Math.floor(p.length / k), extra = p.length % k; let i = 0;
+        for (let j = 0; j < k; j++) { const n = base + (j < extra ? 1 : 0); out.push(p.slice(i, i + n)); i += n; }
+      }
+    }
+    for (let i = 0; i < out.length; i++) {             // merge one-word crumbs into a neighbour
+      if (out[i].length === 1 && out.length > 1) {
+        if (i + 1 < out.length && out[i + 1].length + 1 <= maxW + 1) { out[i + 1] = out[i].concat(out[i + 1]); out.splice(i, 1); i--; }
+        else if (i > 0 && out[i - 1].length + 1 <= maxW + 1) { out[i - 1] = out[i - 1].concat(out[i]); out.splice(i, 1); i--; }
+      }
+    }
+    return out;
+  }
+  function linesOf(text, split) {
     const out = []; for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim(); if (!line || /^\[.*\]$/.test(line)) continue;
-      const ws = line.split(/\s+/).filter((w) => normW(w)); if (ws.length) out.push(ws);
+      const ws = line.split(/\s+/).filter((w) => normW(w)); if (!ws.length) continue;
+      if (split) for (const p of splitPhrases(ws)) out.push(p); else out.push(ws);
     } return out;
   }
   // words get proportional slices of [start, end] (weighted by letters)
@@ -513,5 +543,5 @@
     return { story, project: built.project, warnings: built.warnings };
   }
 
-  return { resolvePreset, draftStory, buildProject, alignLyrics, matchingBlocks, parseLyrics, linesOf, wordsFromTaps, wordsEven, makeProject, PyRandom, md5hex, round2 };
+  return { resolvePreset, draftStory, buildProject, alignLyrics, matchingBlocks, parseLyrics, linesOf, splitPhrases, wordsFromTaps, wordsEven, makeProject, PyRandom, md5hex, round2 };
 });

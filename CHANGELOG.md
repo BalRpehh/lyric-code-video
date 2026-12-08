@@ -2,6 +2,7 @@
 
 ## 2.1.0
 - **Web app (`web/`)**: make the video in the browser, on a phone or a computer, nothing to install and nothing uploaded. Choose song and lyrics, tap along (or Auto/Even) for timing, preview and export an MP4 (H.264, plus AAC audio where the browser supports it).
+- Web app splits long lyric lines into short phrases (about 5 words) so the code stays readable, and `tests/web_smoke.py` exports a real MP4 in headless Chromium in CI.
 - The web app reuses the same `engine.js` and `presets.json`; the lyrics-to-code logic is ported to JavaScript and checked against the Python scripts in CI (`tests/web_core_test.js`).
 
 ## 2.0.0

@@ -87,6 +87,7 @@
   <section id="s2">
     <h2><span>2</span><i data-t="h_lyrics"></i></h2>
     <textarea id="lyrics" spellcheck="false"></textarea>
+    <p class="hint" id="lyrinfo"></p>
     <p class="hint" data-t="h_lyr"></p>
   </section>
 
@@ -184,6 +185,7 @@ const STR = {
     songinfo: (n, d) => `${n} · ${d}`, noaudio: 'Could not read this audio file. Try mp3 or m4a.',
     tapttl: 'Tap when each line starts', tapundo: '↶ Undo', tapclose: 'Done', taphint: 'The song plays. Tap the big button the moment each highlighted line begins being sung.',
     tapbtn: 'TAP', taptapfirst: 'Tap to start line 1', tapfinished: '✔ All lines tapped. Press Done.',
+    lyrcount: (n) => `${n} lines.`, lyrsplit: (a, b) => `${a} long lines were split into ${b} short phrases so the code stays readable.`,
     needlyr: 'Paste your lyrics first.', tapmsg: (n, t) => `${n} of ${t} lines tapped.`, tapnone: 'No taps yet. Press the pink button and tap along with the song.',
     evenmsg: 'Lines are spread evenly across the clip. Good for a quick look, but tapping or Auto is much better.',
     automsg: 'Downloads a small speech model the first time (needs internet). If lyrics are pasted they are aligned to what was heard.',
@@ -211,6 +213,7 @@ const STR = {
     songinfo: (n, d) => `${n} · ${d}`, noaudio: 'File audio tidak bisa dibaca. Coba mp3 atau m4a.',
     tapttl: 'Ketuk saat tiap baris mulai', tapundo: '↶ Batal', tapclose: 'Selesai', taphint: 'Lagu diputar. Ketuk tombol besar tepat saat baris yang disorot mulai dinyanyikan.',
     tapbtn: 'KETUK', taptapfirst: 'Ketuk untuk memulai baris 1', tapfinished: '✔ Semua baris selesai. Tekan Selesai.',
+    lyrcount: (n) => `${n} baris.`, lyrsplit: (a, b) => `${a} baris panjang dipecah jadi ${b} frasa pendek supaya kodenya tetap enak dibaca.`,
     needlyr: 'Tempel liriknya dulu.', tapmsg: (n, t) => `${n} dari ${t} baris sudah diketuk.`, tapnone: 'Belum ada ketukan. Tekan tombol pink lalu ketuk mengikuti lagu.',
     evenmsg: 'Baris disebar rata di sepanjang klip. Cukup untuk lihat-lihat, tapi mengetuk atau Otomatis jauh lebih bagus.',
     automsg: 'Pertama kali akan mengunduh model suara kecil (butuh internet). Kalau lirik ditempel, lirik dicocokkan dengan yang terdengar.',
@@ -244,7 +247,7 @@ function applyLang() {
   $('play').textContent = S.playing === 'play' ? T('pause') : T('play'); $('make').textContent = T('make'); $('cancel').textContent = T('cancel');
   $('dl').textContent = T('dl'); $('share').textContent = T('share');
   $('tapttl').textContent = T('tapttl'); $('tapundo').textContent = T('tapundo'); $('tapclose').textContent = T('tapclose'); $('taphint').textContent = T('taphint'); $('tapbtn').textContent = T('tapbtn');
-  updateSongInfo(); updateTimeMsg(); updateCaps();
+  updateSongInfo(); updateTimeMsg(); updateLyrInfo(); updateCaps();
 }
 document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => { lang = b.dataset.l; localStorageSet('lcvlang', lang); applyLang(); }));
 
@@ -295,7 +298,7 @@ function updateRanges() {
 }
 let rbTimer = null;
 ['start', 'len'].forEach((id) => $(id).addEventListener('input', () => { updateRanges(); S.taps = []; S.asrRel = null; clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 250); }));
-$('lyrics').addEventListener('input', () => { S.taps = []; S.asrRel = null; clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 400); });
+$('lyrics').addEventListener('input', () => { updateLyrInfo(); S.taps = []; S.asrRel = null; clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 400); });
 $('title').addEventListener('input', () => { clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 400); });
 $('res').addEventListener('change', rebuild);
 $('shift').addEventListener('input', () => { S.shift = +$('shift').value; $('shiftv').textContent = S.shift.toFixed(2) + ' s'; clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 150); });
@@ -313,8 +316,12 @@ function markMethod() {
   document.querySelectorAll('#seg button').forEach((b) => b.classList.toggle('on', b.dataset.m === S.method));
   $('tapbox').hidden = S.method !== 'tap'; $('autobox').hidden = S.method !== 'auto'; updateTimeMsg();
 }
+function updateLyrInfo() {
+  const raw = LCVCore.linesOf($('lyrics').value, false), sp = LCVCore.linesOf($('lyrics').value, true), el = $('lyrinfo');
+  el.textContent = !raw.length ? '' : (sp.length > raw.length ? T('lyrsplit', raw.length, sp.length) : T('lyrcount', sp.length));
+}
 function updateTimeMsg() {
-  const lines = LCVCore.linesOf($('lyrics').value), el = $('timemsg'); el.className = 'hint';
+  const lines = LCVCore.linesOf($('lyrics').value, true), el = $('timemsg'); el.className = 'hint';
   if (S.method === 'tap') el.textContent = S.taps.length ? T('tapmsg', S.taps.filter((t) => t != null).length, lines.length) : T('tapnone');
   else if (S.method === 'even') el.textContent = T('evenmsg');
   else el.textContent = S.asrInfo || T('automsg');
@@ -322,7 +329,7 @@ function updateTimeMsg() {
 
 // ------------------------------------------------------------------ tap sync
 $('tapstart').addEventListener('click', () => {
-  const lines = LCVCore.linesOf($('lyrics').value);
+  const lines = LCVCore.linesOf($('lyrics').value, true);
   if (!S.buf || !lines.length) { alert(T('needlyr')); return; }
   stopAll(); S.taps = []; renderTapLines(lines); $('tap').classList.add('on'); S.tapLive = true;
   aud.currentTime = S.start; aud.play(); S.playing = 'tap';
@@ -336,14 +343,14 @@ function renderTapLines(lines) {
   else $('taphint').textContent = S.taps.length ? T('taphint') : T('taptapfirst');
 }
 function tapNow() {
-  if (!S.tapLive) return; const lines = LCVCore.linesOf($('lyrics').value);
+  if (!S.tapLive) return; const lines = LCVCore.linesOf($('lyrics').value, true);
   if (S.taps.length >= lines.length) return;
   S.taps.push(Math.max(0, aud.currentTime - S.start - 0.12)); renderTapLines(lines);
   if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* ignore */ }
 }
 $('tapbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); tapNow(); });
 document.addEventListener('keydown', (e) => { if (S.tapLive && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); tapNow(); } });
-$('tapundo').addEventListener('click', () => { S.taps.pop(); renderTapLines(LCVCore.linesOf($('lyrics').value)); });
+$('tapundo').addEventListener('click', () => { S.taps.pop(); renderTapLines(LCVCore.linesOf($('lyrics').value, true)); });
 $('tapclose').addEventListener('click', () => { S.tapLive = false; stopAll(); $('tap').classList.remove('on'); updateTimeMsg(); rebuild(); });
 
 // ------------------------------------------------------------------ auto timing (Whisper in the browser, experimental)
@@ -370,15 +377,15 @@ $('asrgo').addEventListener('click', async () => {
     (out.chunks || []).forEach((c) => { const w = (c.text || '').trim(); if (!w) return; const s = c.timestamp[0] || 0, e = c.timestamp[1] == null ? s + 0.3 : c.timestamp[1]; words.push({ w, start: s, end: Math.max(e, s + 0.1) }); });
     if (!words.length) throw new Error('no words');
     const lyr = $('lyrics').value.trim();
-    if (lyr) { const al = LCVCore.alignLyrics(lyr, words); S.asrRel = al.words; S.asrInfo = T('asrok', al.matched, al.total); }
-    else { S.asrRel = words.map((w, i) => ({ ...w, line: 0 })); S.asrInfo = T('asrdone', words.length); }
+    if (lyr) { const al = LCVCore.alignLyrics(lyr, words, { split: true }); S.asrRel = al.words; S.asrInfo = T('asrok', al.matched, al.total); }
+    else { S.asrRel = words; S.asrInfo = T('asrdone', words.length); }
     bar.style.width = '100%'; msg.className = 'hint ok'; msg.textContent = S.asrInfo; updateTimeMsg(); rebuild();
   } catch (err) { console.error(err); bar.style.width = '0'; msg.className = 'hint err'; msg.textContent = T('asrfail'); }
 });
 
 // ------------------------------------------------------------------ build project + preview
 function relWords() {
-  const lines = LCVCore.linesOf($('lyrics').value);
+  const lines = LCVCore.linesOf($('lyrics').value, true);
   if (S.method === 'even') return lines.length ? LCVCore.wordsEven(lines, S.len) : null;
   if (S.method === 'tap') { const t = S.taps.map((x) => (x == null ? null : Math.max(0, x + S.shift))); return t.length ? LCVCore.wordsFromTaps(lines, t, S.len) : null; }
   return S.asrRel;
