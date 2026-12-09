@@ -30,6 +30,7 @@ const STR = {
     asrfail: 'Could not run the speech model here. Use “Tap along” instead.',
     asrslow: 'still running on the CPU — tiny is much faster',
     asrslowclip: 'Whisper small on a clip this long can take several minutes. Base is usually enough — and much faster. If the GPU feels slow, switch Device to CPU.',
+    asrgpuslow: 'GPU was too slow for this clip, retrying on CPU…',
     asrcancel: 'Canceling…',
     capok: 'Your browser can create MP4 files.', capnoh264: 'This browser cannot encode H.264 video. Use Chrome or Edge (Android or computer).',
     capnoaac: 'No AAC encoder in this browser: the video is saved without sound. Add the song in Instagram or any editor.',
@@ -66,6 +67,7 @@ const STR = {
     asrfail: 'Model suara tidak bisa jalan di sini. Pakai “Ketuk” saja.',
     asrslow: 'masih jalan di CPU — tiny jauh lebih cepat',
     asrslowclip: 'Whisper small untuk klip sepanjang ini bisa beberapa menit. Base biasanya sudah cukup — dan jauh lebih cepat. Kalau GPU terasa lambat, ganti Perangkat ke CPU.',
+    asrgpuslow: 'GPU terlalu lambat untuk klip ini, mencoba lagi di CPU…',
     asrcancel: 'Membatalkan…',
     capok: 'Browser kamu bisa membuat file MP4.', capnoh264: 'Browser ini tidak bisa meng-encode video H.264. Pakai Chrome atau Edge (Android atau komputer).',
     capnoaac: 'Browser ini tidak punya encoder AAC: video disimpan tanpa suara. Tambahkan lagunya di Instagram atau editor apa saja.',
@@ -343,7 +345,7 @@ $('tapclose').addEventListener('click', () => { S.tapLive = false; stopAll(); $(
 
 // ------------------------------------------------------------------ auto timing (Whisper in the browser, experimental)
 let asrDevice = '', asrGpuBroken = false, asrTimer = null, asrStarted = 0, asrModelTag = '', asrTargetModel = '';
-let asrBusy = false, asrGpuName = '', asrCancel = false;
+let asrBusy = false, asrGpuName = '', asrCancel = false, asrGpuTimer = null;
 let asrWorker = null, asrPending = null, asrRunId = 0;
 
 // A software WebGPU adapter (SwiftShader/WARP) is slower than plain WASM, so skip it.
@@ -360,7 +362,21 @@ async function pickAsrDevice() {
   } catch (e) { return 'wasm'; }
 }
 
-function asrStopTimer() { clearInterval(asrTimer); asrTimer = null; }
+function asrStopTimer() { clearInterval(asrTimer); asrTimer = null; clearTimeout(asrGpuTimer); asrGpuTimer = null; }
+function asrGpuWatchStart() {
+  clearTimeout(asrGpuTimer); asrGpuTimer = null;
+  if (asrDevice !== 'webgpu') return;
+  // If a GPU needs this long for a clip, CPU is almost always faster (and a hardware
+  // problem, e.g. driver fallback, should not cost the user ten minutes).
+  const secs = Math.max(90, Math.min(240, Math.ceil((S.len || 60) * 1.5)));
+  asrGpuTimer = setTimeout(() => {
+    asrGpuTimer = null;
+    if (!asrBusy || asrCancel || asrDevice !== 'webgpu' || !asrPending) return;
+    const p = asrPending; asrPending = null;
+    killAsrWorker(); asrStopTimer();
+    p.reject(Object.assign(new Error('gpu-slow'), { gpuSlow: true }));
+  }, secs * 1000);
+}
 function asrTimerStart(model) {
   asrModelTag = /tiny/i.test(model) ? 'tiny' : /small/i.test(model) ? 'small' : 'base';
   asrStarted = performance.now();
@@ -398,6 +414,7 @@ function asrWorkerMessage(e) {
     $('asrbar').style.width = '65%';
     // Keep counting across a GPU->CPU fallback instead of restarting at 00:00.
     if (!asrTimer) asrTimerStart(asrTargetModel);
+    asrGpuWatchStart();
     return;
   }
   const p = asrPending;
@@ -416,7 +433,7 @@ function runAsr(payload) {
     const id = ++asrRunId;
     asrPending = { id, resolve, reject };
     if (!asrWorker) {
-      asrWorker = new Worker('asr-worker.js', { type: 'module' });
+      asrWorker = new Worker('asr-worker.js?v=2', { type: 'module' });
       asrWorker.onmessage = asrWorkerMessage;
       asrWorker.onerror = (e) => {
         const p = asrPending; asrPending = null;
@@ -463,7 +480,20 @@ $('asrgo').addEventListener('click', async () => {
     msg.textContent = T('asrload'); bar.style.width = '2%';
     const opts = { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, task: 'transcribe' };
     const lg = $('asrlang').value; if (lg) opts.language = lg;
-    const out = await runAsr({ model, device, pcm, opts });
+    const out = await (async () => {
+      try { return await runAsr({ model, device, pcm, opts }); }
+      catch (err) {
+        if (asrCancel || (err && err.canceled)) throw err;
+        if (!(device === 'webgpu' && err && err.gpuSlow)) throw err;
+        // The GPU missed its deadline. Retry on CPU now and remember the choice, so the next
+        // Auto run goes straight to CPU instead of burning the same time again.
+        asrGpuBroken = true; device = 'wasm'; asrDevice = 'wasm';
+        $('asrdev').value = 'wasm';
+        asrStopTimer();
+        msg.className = 'hint'; msg.textContent = T('asrgpuslow'); bar.style.width = '10%';
+        return await runAsr({ model, device, pcm, opts });
+      }
+    })();
     if (asrCancel) { bar.style.width = '0'; msg.className = 'hint'; msg.textContent = T('aborted'); return; }
 
     const words = [];

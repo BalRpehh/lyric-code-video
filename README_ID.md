@@ -198,7 +198,7 @@ Tanpa Python, tanpa instal. Buka aplikasi web, pilih lagu, tempel lirik, ketuk m
 
 Semua berjalan di perangkatmu, tidak ada yang diunggah. Biarkan layar tetap menyala saat merender. Browser perlu WebCodecs (Chrome, Edge, Chrome Android atau Safari terbaru).
 
-Timing Otomatis menjalankan Whisper di WebGPU kalau didukung (kalau tidak, WASM; adapter GPU software dilewati), dengan model tiny/base/small dan pilihan perangkat Otomatis/CPU/GPU. Prosesnya berjalan di Web Worker, jadi halaman tetap responsif dan bisa dibatalkan saat berjalan; baris progres menunjukkan waktu berjalan, model, serta GPU/CPU. Awal kata digeser ke onset audio terdekat, kata lirik yang mirip tetap dicocokkan, dan animasi mengetik mengikuti waktu tiap kata, bukan dibagi rata sepanjang frasa.
+Timing Otomatis menjalankan Whisper di WebGPU kalau didukung (kalau tidak, WASM; adapter GPU software dilewati), dengan model tiny/base/small dan pilihan perangkat Otomatis/CPU/GPU. Di GPU, encoder berjalan presisi penuh dan decoder q4, lalu otomatis pindah ke CPU kalau terlalu lambat. Prosesnya berjalan di Web Worker, jadi halaman tetap responsif dan bisa dibatalkan saat berjalan; baris progres menunjukkan waktu berjalan, model, serta GPU/CPU. Awal kata digeser ke onset audio terdekat, kata lirik yang mirip tetap dicocokkan, dan animasi mengetik mengikuti waktu tiap kata, bukan dibagi rata sepanjang frasa.
 
 > Mau di-host sendiri: *Settings → Pages → Deploy from a branch → `main` / `(root)`*, lalu buka `/web/`.
 

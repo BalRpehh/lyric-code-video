@@ -17,7 +17,9 @@ async function load(model, device, id) {
       if (p && p.status === 'progress' && p.progress != null) post({ type: 'progress', id, p: p.progress });
     },
   };
-  if (device === 'webgpu') o.dtype = 'fp16';
+  // Whisper is very sensitive to encoder quantization, so keep the encoder in fp32 and only
+  // quantize the autoregressive decoder. Forced fp16 was much slower on some AMD/Windows GPUs.
+  if (device === 'webgpu') o.dtype = { encoder_model: 'fp32', decoder_model_merged: 'q4' };
   pipe = await pipeline('automatic-speech-recognition', model, o);
   key = model + '|' + device;
   return pipe;
