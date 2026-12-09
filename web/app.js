@@ -396,7 +396,8 @@ function asrWorkerMessage(e) {
     asrDevice = d.device;
     $('asrmsg').textContent = T('asrrun');
     $('asrbar').style.width = '65%';
-    asrTimerStart(asrTargetModel);
+    // Keep counting across a GPU->CPU fallback instead of restarting at 00:00.
+    if (!asrTimer) asrTimerStart(asrTargetModel);
     return;
   }
   const p = asrPending;
