@@ -199,7 +199,7 @@ No Python, no install. Open the web app, pick your song, paste the lyrics, tap a
 
 Everything runs on your device, nothing is uploaded. Keep the screen on while it renders. The browser needs WebCodecs (recent Chrome, Edge, Android Chrome or Safari).
 
-Auto timing runs Whisper on WebGPU when the browser supports it (WASM otherwise), with tiny/base/small models. Word starts are nudged to nearby audio onsets, near-miss lyric words are matched fuzzily, and the typing animation follows each word's own timing instead of spreading characters over the whole phrase.
+Auto timing runs Whisper on WebGPU when the browser supports it (WASM otherwise; software GPU adapters are skipped), with tiny/base/small models and an Auto/CPU/GPU device choice. It runs in a Web Worker, so the page stays responsive and it can be canceled mid-run; the progress line shows the elapsed time, model and GPU/CPU. Word starts are nudged to nearby audio onsets, near-miss lyric words are matched fuzzily, and the typing animation follows each word's own timing instead of spreading characters over the whole phrase.
 
 > To host it yourself: *Settings → Pages → Deploy from a branch → `main` / `(root)`*, then open `/web/`.
 

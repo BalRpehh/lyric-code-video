@@ -26,8 +26,11 @@ const STR = {
     automsg: 'Downloads a speech model the first time (needs internet). Uses the GPU when available. If lyrics are pasted they are aligned to what was heard.',
     asrgo: 'Detect word timing', asrload: 'Loading the model…', asrrun: 'Listening to the song…', asrok: (m, t) => `Done. ${m}/${t} lyric words matched.`, asrdone: (n) => `Done. ${n} words detected.`,
     asr_tiny: 'Whisper tiny (~40 MB, fast)', asr_base: 'Whisper base (~80 MB, better)', asr_small: 'Whisper small (~250 MB, most accurate, slow)', asr_auto: 'Auto language',
+    asrdev_auto: 'Auto device', asrdev_cpu: 'CPU (safe)', asrdev_gpu: 'GPU (fast)',
     asrfail: 'Could not run the speech model here. Use “Tap along” instead.',
     asrslow: 'still running on the CPU — tiny is much faster',
+    asrslowclip: 'Whisper small on a clip this long can take several minutes. Base is usually enough — and much faster. If the GPU feels slow, switch Device to CPU.',
+    asrcancel: 'Canceling…',
     capok: 'Your browser can create MP4 files.', capnoh264: 'This browser cannot encode H.264 video. Use Chrome or Edge (Android or computer).',
     capnoaac: 'No AAC encoder in this browser: the video is saved without sound. Add the song in Instagram or any editor.',
     exp: (p) => `Rendering ${Math.round(p * 100)}% · keep this screen on`, expdone: 'Done!', expfail: 'Export failed: ', aborted: 'Canceled.',
@@ -59,8 +62,11 @@ const STR = {
     automsg: 'Pertama kali akan mengunduh model suara (butuh internet). Memakai GPU kalau tersedia. Kalau lirik ditempel, lirik dicocokkan dengan yang terdengar.',
     asrgo: 'Deteksi timing kata', asrload: 'Memuat model…', asrrun: 'Mendengarkan lagu…', asrok: (m, t) => `Selesai. ${m}/${t} kata lirik cocok.`, asrdone: (n) => `Selesai. ${n} kata terdeteksi.`,
     asr_tiny: 'Whisper tiny (~40 MB, cepat)', asr_base: 'Whisper base (~80 MB, lebih baik)', asr_small: 'Whisper small (~250 MB, paling akurat, lambat)', asr_auto: 'Deteksi bahasa otomatis',
+    asrdev_auto: 'Perangkat otomatis', asrdev_cpu: 'CPU (aman)', asrdev_gpu: 'GPU (cepat)',
     asrfail: 'Model suara tidak bisa jalan di sini. Pakai “Ketuk” saja.',
     asrslow: 'masih jalan di CPU — tiny jauh lebih cepat',
+    asrslowclip: 'Whisper small untuk klip sepanjang ini bisa beberapa menit. Base biasanya sudah cukup — dan jauh lebih cepat. Kalau GPU terasa lambat, ganti Perangkat ke CPU.',
+    asrcancel: 'Membatalkan…',
     capok: 'Browser kamu bisa membuat file MP4.', capnoh264: 'Browser ini tidak bisa meng-encode video H.264. Pakai Chrome atau Edge (Android atau komputer).',
     capnoaac: 'Browser ini tidak punya encoder AAC: video disimpan tanpa suara. Tambahkan lagunya di Instagram atau editor apa saja.',
     exp: (p) => `Merender ${Math.round(p * 100)}% · biarkan layar tetap menyala`, expdone: 'Selesai!', expfail: 'Ekspor gagal: ', aborted: 'Dibatalkan.',
@@ -114,7 +120,7 @@ function applyLang() {
   document.querySelectorAll('.lang button').forEach((b) => b.classList.toggle('on', b.dataset.l === lang));
   setLabel('pick', T('pick')); setLabel('listen', S.playing === 'listen' ? T('stop') : T('listen'));
   $('listen').classList.toggle('is-playing', S.playing === 'listen');
-  $('lyrics').placeholder = T('ph_lyrics'); setLabel('tapstart', T('tapstart')); setLabel('asrgo', T('asrgo'));
+  $('lyrics').placeholder = T('ph_lyrics'); setLabel('tapstart', T('tapstart')); setLabel('asrgo', asrBusy ? T('cancel') : T('asrgo'));
   setLabel('play', S.playing === 'play' ? T('pause') : T('play'));
   $('play').classList.toggle('is-playing', S.playing === 'play');
   setLabel('make', T('make')); setLabel('cancel', T('cancel'));
@@ -287,8 +293,12 @@ function updateTimeMsg() {
   const lines = LCVCore.linesOf($('lyrics').value, true), el = $('timemsg'); el.className = 'hint';
   if (S.method === 'tap') el.textContent = S.taps.length ? T('tapmsg', S.taps.filter((t) => t != null).length, lines.length) : T('tapnone');
   else if (S.method === 'even') el.textContent = T('evenmsg');
-  else el.textContent = S.asrInfo || T('automsg');
+  else {
+    const slow = /small/i.test($('asrmodel').value) && (S.len || 0) > 30;
+    el.textContent = S.asrInfo || (slow ? T('asrslowclip') : T('automsg'));
+  }
 }
+$('asrmodel').addEventListener('change', updateTimeMsg);
 
 // ------------------------------------------------------------------ tap sync
 $('tapstart').addEventListener('click', () => {
@@ -332,66 +342,129 @@ $('tapundo').addEventListener('click', () => { S.taps.pop(); renderTapLines(LCVC
 $('tapclose').addEventListener('click', () => { S.tapLive = false; stopAll(); $('tap').classList.remove('on'); document.body.classList.remove('taplock'); updateTimeMsg(); rebuild(); });
 
 // ------------------------------------------------------------------ auto timing (Whisper in the browser, experimental)
-let asrPipe = null, asrKey = '', asrDevice = '', asrGpuBroken = false, asrTimer = null;
-function asrProgress(bar, base, span) {
-  return (p) => {
-    if (!p || p.status !== 'progress' || p.progress == null) return;
-    const v = base + Math.max(0, Math.min(1, p.progress)) * span;
-    bar.style.width = v.toFixed(1) + '%';
-  };
+let asrDevice = '', asrGpuBroken = false, asrTimer = null, asrStarted = 0, asrModelTag = '', asrTargetModel = '';
+let asrBusy = false, asrGpuName = '', asrCancel = false;
+let asrWorker = null, asrPending = null, asrRunId = 0;
+
+// A software WebGPU adapter (SwiftShader/WARP) is slower than plain WASM, so skip it.
+async function pickAsrDevice() {
+  if (!navigator.gpu || asrGpuBroken) return 'wasm';
+  try {
+    const ad = await navigator.gpu.requestAdapter();
+    if (!ad) return 'wasm';
+    const i = ad.info || {};
+    const txt = [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(' ').toLowerCase();
+    asrGpuName = String(i.description || i.device || i.vendor || '').trim();
+    if (ad.isFallbackAdapter || /swiftshader|software|basic render|llvmpipe|warp/.test(txt)) return 'wasm';
+    return 'webgpu';
+  } catch (e) { return 'wasm'; }
 }
-function asrLoad(tf, model, device, bar) {
-  const o = { device, progress_callback: asrProgress(bar, 2, 56) };
-  if (device === 'webgpu') o.dtype = 'fp16';
-  return tf.pipeline('automatic-speech-recognition', model, o);
+
+function asrStopTimer() { clearInterval(asrTimer); asrTimer = null; }
+function asrTimerStart(model) {
+  asrModelTag = /tiny/i.test(model) ? 'tiny' : /small/i.test(model) ? 'small' : 'base';
+  asrStarted = performance.now();
+  asrStopTimer();
+  asrTimer = setInterval(() => {
+    const s = Math.floor((performance.now() - asrStarted) / 1000);
+    const mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+    const dev = asrDevice === 'webgpu' ? ('GPU' + (asrGpuName ? ' ? ' + asrGpuName.slice(0, 24) : '')) : 'CPU';
+    const el = $('asrmsg');
+    el.textContent = `${T('asrrun')} ${mm}:${ss} ? ${asrModelTag} ? ${dev}`;
+    if (s >= 180 && asrDevice !== 'webgpu') el.textContent += ' ? ' + T('asrslow');
+  }, 1000);
 }
+
+function asrWorkerMessage(e) {
+  const d = e.data || {};
+  if (d.type === 'progress') {
+    $('asrbar').style.width = (2 + Math.max(0, Math.min(1, d.p)) * 56).toFixed(1) + '%';
+    return;
+  }
+  if (d.type === 'load') {
+    asrDevice = d.device;
+    $('asrmsg').textContent = T('asrload');
+    $('asrbar').style.width = '10%';
+    return;
+  }
+  if (d.type === 'device') {
+    asrDevice = d.device;
+    if (d.fellBack) asrGpuBroken = true;
+    return;
+  }
+  if (d.type === 'run') {
+    asrDevice = d.device;
+    $('asrmsg').textContent = T('asrrun');
+    $('asrbar').style.width = '65%';
+    asrTimerStart(asrTargetModel);
+    return;
+  }
+  const p = asrPending;
+  if (!p || d.id !== p.id) return;
+  asrPending = null;
+  asrStopTimer();
+  if (d.type === 'done') p.resolve(d.out);
+  else if (d.type === 'error') p.reject(new Error(d.message || 'asr'));
+}
+
+function killAsrWorker() {
+  if (asrWorker) { asrWorker.terminate(); asrWorker = null; }
+}
+function runAsr(payload) {
+  return new Promise((resolve, reject) => {
+    const id = ++asrRunId;
+    asrPending = { id, resolve, reject };
+    if (!asrWorker) {
+      asrWorker = new Worker('asr-worker.js', { type: 'module' });
+      asrWorker.onmessage = asrWorkerMessage;
+      asrWorker.onerror = (e) => {
+        const p = asrPending; asrPending = null;
+        killAsrWorker(); asrStopTimer();
+        if (p) p.reject(new Error((e && e.message) || 'worker'));
+      };
+    }
+    asrWorker.postMessage(Object.assign({ type: 'run', id }, payload));
+  });
+}
+function cancelAsr() {
+  asrCancel = true;
+  const p = asrPending; asrPending = null;
+  killAsrWorker(); asrStopTimer();
+  $('asrbar').style.width = '0';
+  const m = $('asrmsg'); m.className = 'hint'; m.textContent = T('aborted');
+  if (p) p.reject(Object.assign(new Error('canceled'), { canceled: true }));
+}
+
 $('asrgo').addEventListener('click', async () => {
+  if (asrBusy) { cancelAsr(); $('asrgo').disabled = true; return; }
   if (!S.buf) { toast(T('needsong')); return; }
   const msg = $('asrmsg'), bar = $('asrbar'); msg.className = 'hint'; bar.style.width = '2%';
+  asrBusy = true; asrCancel = false; setLabel('asrgo', T('cancel'));
   try {
     const model = $('asrmodel').value;
-    const tf = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm');
-    let device = navigator.gpu && !asrGpuBroken ? 'webgpu' : 'wasm';
-    if (!asrPipe || asrKey !== model + '|' + device) {
-      msg.textContent = T('asrload');
-      try { asrPipe = await asrLoad(tf, model, device, bar); }
-      catch (e) {
-        if (device !== 'webgpu') throw e;
-        asrGpuBroken = true; device = 'wasm';
-        asrPipe = await asrLoad(tf, model, device, bar);
-      }
-      asrDevice = device; asrKey = model + '|' + device;
-    }
+    asrTargetModel = model;
+    const pref = $('asrdev').value;
+    if (pref === 'webgpu') asrGpuBroken = false;
+    let device = pref === 'wasm' ? 'wasm' : (pref === 'webgpu' ? 'webgpu' : await pickAsrDevice());
+    if (asrCancel) { bar.style.width = '0'; msg.className = 'hint'; msg.textContent = T('aborted'); return; }
 
     // Whisper needs context around the cut, but never pad across a 30 s chunk boundary (that would
     // make Transformers.js run a second full encoder pass for a few extra milliseconds of audio).
     const sr = 16000;
     const win = LCVCore.asrWindow(S.start, S.len, S.buf.duration);
-    const pStart = win.start, pEnd = win.end, pLen = win.len;
+    const pStart = win.start, pLen = win.len;
     const ctx = new OfflineAudioContext(1, Math.ceil(pLen * sr), sr), src = ctx.createBufferSource();
     src.buffer = S.buf; src.connect(ctx.destination); src.start(0, pStart, pLen);
     const pcm = (await ctx.startRendering()).getChannelData(0);
+    if (asrCancel) { bar.style.width = '0'; msg.className = 'hint'; msg.textContent = T('aborted'); return; }
 
-    msg.textContent = T('asrrun'); bar.style.width = '65%';
-    const modelTag = /tiny/i.test(model) ? 'tiny' : /small/i.test(model) ? 'small' : 'base';
-    const started = performance.now();
-    clearInterval(asrTimer);
-    asrTimer = setInterval(() => {
-      const s = Math.floor((performance.now() - started) / 1000);
-      const mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
-      msg.textContent = `${T('asrrun')} ${mm}:${ss} · ${modelTag} · ${asrDevice === 'webgpu' ? 'GPU' : 'CPU'}`;
-      if (s >= 180 && asrDevice !== 'webgpu') msg.textContent += ' · ' + T('asrslow');
-    }, 1000);
+    asrDevice = device;
+    msg.textContent = T('asrload'); bar.style.width = '2%';
     const opts = { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, task: 'transcribe' };
     const lg = $('asrlang').value; if (lg) opts.language = lg;
-    let out;
-    try { out = await asrPipe(pcm, opts); }
-    catch (e) {
-      if (asrDevice !== 'webgpu') throw e;
-      asrGpuBroken = true; msg.textContent = T('asrload');
-      asrPipe = await asrLoad(tf, model, 'wasm', bar); asrDevice = 'wasm'; asrKey = model + '|wasm';
-      out = await asrPipe(pcm, opts);
-    }
+    const out = await runAsr({ model, device, pcm, opts });
+    if (asrCancel) { bar.style.width = '0'; msg.className = 'hint'; msg.textContent = T('aborted'); return; }
+
     const words = [];
     (out.chunks || []).forEach((c) => {
       const w = String(c.text || '').trim(); if (!w) return;
@@ -417,12 +490,22 @@ $('asrgo').addEventListener('click', async () => {
       inRange.push({ w: w.w, start: LCVCore.round2(cs), end: LCVCore.round2(ce), line: w.line });
     }
     if (!inRange.length) throw new Error('no words in range');
+    if (asrCancel) { bar.style.width = '0'; msg.className = 'hint'; msg.textContent = T('aborted'); return; }
     S.asrRel = inRange;
-    clearInterval(asrTimer); asrTimer = null;
+    asrStopTimer();
     bar.style.width = '100%'; msg.className = 'hint ok'; msg.textContent = S.asrInfo; updateTimeMsg(); rebuild();
   } catch (err) {
-    clearInterval(asrTimer); asrTimer = null;
-    console.error(err); bar.style.width = '0'; msg.className = 'hint err'; msg.textContent = T('asrfail');
+    asrStopTimer();
+    if (asrCancel || (err && err.canceled)) {
+      bar.style.width = '0'; msg.className = 'hint'; msg.textContent = T('aborted');
+    } else {
+      console.error(err); bar.style.width = '0'; msg.className = 'hint err'; msg.textContent = T('asrfail');
+      killAsrWorker();
+    }
+  } finally {
+    asrStopTimer();
+    asrPending = null; asrBusy = false; asrCancel = false; $('asrgo').disabled = false;
+    setLabel('asrgo', T('asrgo'));
   }
 });
 

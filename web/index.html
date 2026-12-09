@@ -165,6 +165,11 @@
               <option value="ja">日本語</option>
               <option value="ko">한국어</option>
             </select>
+            <select id="asrdev">
+              <option value="auto" data-t="asrdev_auto">Auto device</option>
+              <option value="wasm" data-t="asrdev_cpu">CPU (safe)</option>
+              <option value="webgpu" data-t="asrdev_gpu">GPU (fast)</option>
+            </select>
           </div>
           <button class="btn pink wide" id="asrgo" type="button" style="margin-top:10px"><span class="lbl"></span></button>
           <div class="bar"><div id="asrbar"></div></div>
