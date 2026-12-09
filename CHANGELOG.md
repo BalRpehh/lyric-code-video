@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **More accurate web timing**: Auto now offers Whisper tiny/base/small, runs on WebGPU with a WASM fallback, decodes padded audio, snaps word starts to nearby onsets, matches near-miss words fuzzily and interpolates missed words by length. The renderer types each word inside its real audio window (`ct` schedule) instead of spreading characters across a phrase. A/V export sync was verified sample-accurately with a click track. New check: `tests/web_accuracy_test.js`.
+- **Web app UI redesign**: studio-style layout with a sticky live preview, waveform selection, preset swatches, step progress, drag-and-drop audio, bilingual copy, a full-screen tap-sync mode and a cleaner mobile experience. The new UI lives in `web/index.html`, `web/studio.css` and `web/app.js`.
 - **Web app UI redesign**: studio-style layout with a sticky live preview, waveform selection, preset swatches, step progress, drag-and-drop audio, bilingual copy, a full-screen tap-sync mode and a cleaner mobile experience. The new UI lives in `web/index.html`, `web/studio.css` and `web/app.js`.
 
 ## 2.1.0

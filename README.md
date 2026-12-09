@@ -194,10 +194,12 @@ No Python, no install. Open the web app, pick your song, paste the lyrics, tap a
 | --- | --- | --- |
 | Install | none | Python + dependencies |
 | Phone | ✅ (Chrome on Android recommended) | ❌ |
-| Word timing | tap along (accurate), Auto (AI, experimental) or Even | automatic with Whisper |
+| Word timing | tap along (accurate), Auto (Whisper, GPU when available) or Even | automatic with Whisper |
 | Quality | 540p / 720p / 1080p, rendered in your browser | 1080p, rendered by ffmpeg |
 
 Everything runs on your device, nothing is uploaded. Keep the screen on while it renders. The browser needs WebCodecs (recent Chrome, Edge, Android Chrome or Safari).
+
+Auto timing runs Whisper on WebGPU when the browser supports it (WASM otherwise), with tiny/base/small models. Word starts are nudged to nearby audio onsets, near-miss lyric words are matched fuzzily, and the typing animation follows each word's own timing instead of spreading characters over the whole phrase.
 
 > To host it yourself: *Settings → Pages → Deploy from a branch → `main` / `(root)`*, then open `/web/`.
 

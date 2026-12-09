@@ -70,7 +70,12 @@
       let k;
       if (t >= c.t1) k = n;
       else if (t <= c.t0) k = 0;
-      else k = Math.floor(n * (t - c.t0) / Math.max(1e-6, c.t1 - c.t0) + 1e-4);
+      else if (c.ct && c.ct.length === n) {
+        // per-character schedule from the web app: follows the sung word timings
+        let lo = 0, hi = n;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (c.ct[mid] <= t) lo = mid + 1; else hi = mid; }
+        k = lo;
+      } else k = Math.floor(n * (t - c.t0) / Math.max(1e-6, c.t1 - c.t0) + 1e-4);
       if (k > 0) segs.push({ s: text.length, e: text.length + k, c, done: k === n });
       text += c.text.slice(0, k);
       if (k < n) break;

@@ -23,9 +23,9 @@ const STR = {
     lyrcount: (n) => `${n} lines.`, lyrsplit: (a, b) => `${a} long lines were split into ${b} short phrases so the code stays readable.`,
     needlyr: 'Paste your lyrics first.', tapmsg: (n, t) => `${n} of ${t} lines tapped.`, tapnone: 'No taps yet. Press the pink button and tap along with the song.',
     evenmsg: 'Lines are spread evenly across the clip. Good for a quick look, but tapping or Auto is much better.',
-    automsg: 'Downloads a small speech model the first time (needs internet). If lyrics are pasted they are aligned to what was heard.',
+    automsg: 'Downloads a speech model the first time (needs internet). Uses the GPU when available. If lyrics are pasted they are aligned to what was heard.',
     asrgo: 'Detect word timing', asrload: 'Loading the model…', asrrun: 'Listening to the song…', asrok: (m, t) => `Done. ${m}/${t} lyric words matched.`, asrdone: (n) => `Done. ${n} words detected.`,
-    asr_tiny: 'Whisper tiny (~40 MB, fast)', asr_base: 'Whisper base (~80 MB, better)', asr_auto: 'Auto language',
+    asr_tiny: 'Whisper tiny (~40 MB, fast)', asr_base: 'Whisper base (~80 MB, better)', asr_small: 'Whisper small (~250 MB, most accurate, slow)', asr_auto: 'Auto language',
     asrfail: 'Could not run the speech model here. Use “Tap along” instead.',
     capok: 'Your browser can create MP4 files.', capnoh264: 'This browser cannot encode H.264 video. Use Chrome or Edge (Android or computer).',
     capnoaac: 'No AAC encoder in this browser: the video is saved without sound. Add the song in Instagram or any editor.',
@@ -55,9 +55,9 @@ const STR = {
     lyrcount: (n) => `${n} baris.`, lyrsplit: (a, b) => `${a} baris panjang dipecah jadi ${b} frasa pendek supaya kodenya tetap enak dibaca.`,
     needlyr: 'Tempel liriknya dulu.', tapmsg: (n, t) => `${n} dari ${t} baris sudah diketuk.`, tapnone: 'Belum ada ketukan. Tekan tombol pink lalu ketuk mengikuti lagu.',
     evenmsg: 'Baris disebar rata di sepanjang klip. Cukup untuk lihat-lihat, tapi mengetuk atau Otomatis jauh lebih bagus.',
-    automsg: 'Pertama kali akan mengunduh model suara kecil (butuh internet). Kalau lirik ditempel, lirik dicocokkan dengan yang terdengar.',
+    automsg: 'Pertama kali akan mengunduh model suara (butuh internet). Memakai GPU kalau tersedia. Kalau lirik ditempel, lirik dicocokkan dengan yang terdengar.',
     asrgo: 'Deteksi timing kata', asrload: 'Memuat model…', asrrun: 'Mendengarkan lagu…', asrok: (m, t) => `Selesai. ${m}/${t} kata lirik cocok.`, asrdone: (n) => `Selesai. ${n} kata terdeteksi.`,
-    asr_tiny: 'Whisper tiny (~40 MB, cepat)', asr_base: 'Whisper base (~80 MB, lebih baik)', asr_auto: 'Deteksi bahasa otomatis',
+    asr_tiny: 'Whisper tiny (~40 MB, cepat)', asr_base: 'Whisper base (~80 MB, lebih baik)', asr_small: 'Whisper small (~250 MB, paling akurat, lambat)', asr_auto: 'Deteksi bahasa otomatis',
     asrfail: 'Model suara tidak bisa jalan di sini. Pakai “Ketuk” saja.',
     capok: 'Browser kamu bisa membuat file MP4.', capnoh264: 'Browser ini tidak bisa meng-encode video H.264. Pakai Chrome atau Edge (Android atau komputer).',
     capnoaac: 'Browser ini tidak punya encoder AAC: video disimpan tanpa suara. Tambahkan lagunya di Instagram atau editor apa saja.',
@@ -120,7 +120,7 @@ function applyLang() {
   $('tapttl').textContent = T('tapttl'); setLabel('tapundo', T('tapundo')); setLabel('tapclose', T('tapclose'));
   $('taphint').textContent = T('taphint'); setLabel('tapbtn', T('tapbtn'));
   const am = $('asrmodel').options, al = $('asrlang').options;
-  if (am[0]) am[0].textContent = T('asr_tiny'); if (am[1]) am[1].textContent = T('asr_base');
+  if (am[0]) am[0].textContent = T('asr_tiny'); if (am[1]) am[1].textContent = T('asr_base'); if (am[2]) am[2].textContent = T('asr_small');
   if (al[0]) al[0].textContent = T('asr_auto');
   markPreset();
   updateSongInfo(); updateTimeMsg(); updateLyrInfo(); updateCaps();
@@ -330,31 +330,82 @@ $('tapundo').addEventListener('click', () => { S.taps.pop(); renderTapLines(LCVC
 $('tapclose').addEventListener('click', () => { S.tapLive = false; stopAll(); $('tap').classList.remove('on'); document.body.classList.remove('taplock'); updateTimeMsg(); rebuild(); });
 
 // ------------------------------------------------------------------ auto timing (Whisper in the browser, experimental)
-let asrPipe = null, asrModel = '';
+let asrPipe = null, asrKey = '', asrDevice = '', asrGpuBroken = false;
+function asrProgress(bar, base, span) {
+  return (p) => {
+    if (!p || p.status !== 'progress' || p.progress == null) return;
+    const v = base + Math.max(0, Math.min(1, p.progress)) * span;
+    bar.style.width = v.toFixed(1) + '%';
+  };
+}
+function asrLoad(tf, model, device, bar) {
+  const o = { device, progress_callback: asrProgress(bar, 2, 56) };
+  if (device === 'webgpu') o.dtype = 'fp16';
+  return tf.pipeline('automatic-speech-recognition', model, o);
+}
 $('asrgo').addEventListener('click', async () => {
-  if (!S.buf) { toast(T('needsong')); return; } const msg = $('asrmsg'), bar = $('asrbar'); msg.className = 'hint'; bar.style.width = '2%';
+  if (!S.buf) { toast(T('needsong')); return; }
+  const msg = $('asrmsg'), bar = $('asrbar'); msg.className = 'hint'; bar.style.width = '2%';
   try {
     const model = $('asrmodel').value;
-    if (!asrPipe || asrModel !== model) {
+    const tf = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm');
+    let device = navigator.gpu && !asrGpuBroken ? 'webgpu' : 'wasm';
+    if (!asrPipe || asrKey !== model + '|' + device) {
       msg.textContent = T('asrload');
-      const tf = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm');
-      asrPipe = await tf.pipeline('automatic-speech-recognition', model, {
-        device: 'wasm',
-        progress_callback: (p) => { if (p && p.status === 'progress' && p.progress != null) bar.style.width = Math.max(2, Math.min(60, p.progress * 0.6)) + '%'; }
-      });
-      asrModel = model;
+      try { asrPipe = await asrLoad(tf, model, device, bar); }
+      catch (e) {
+        if (device !== 'webgpu') throw e;
+        asrGpuBroken = true; device = 'wasm';
+        asrPipe = await asrLoad(tf, model, device, bar);
+      }
+      asrDevice = device; asrKey = model + '|' + device;
     }
-    msg.textContent = T('asrrun'); bar.style.width = '65%';
-    const sr = 16000, ctx = new OfflineAudioContext(1, Math.ceil(S.len * sr), sr), src = ctx.createBufferSource(); src.buffer = S.buf; src.connect(ctx.destination); src.start(0, S.start, S.len);
+
+    // Whisper needs context around the cut: decode a little before/after, then shift times back.
+    const sr = 16000, pad = 0.5;
+    const pStart = Math.max(0, S.start - pad), pEnd = Math.min(S.buf.duration, S.start + S.len + pad);
+    const pLen = Math.max(0.25, pEnd - pStart);
+    const ctx = new OfflineAudioContext(1, Math.ceil(pLen * sr), sr), src = ctx.createBufferSource();
+    src.buffer = S.buf; src.connect(ctx.destination); src.start(0, pStart, pLen);
     const pcm = (await ctx.startRendering()).getChannelData(0);
-    const opts = { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, task: 'transcribe' }; const lg = $('asrlang').value; if (lg) opts.language = lg;
-    const out = await asrPipe(pcm, opts);
+
+    msg.textContent = T('asrrun'); bar.style.width = '65%';
+    const opts = { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, task: 'transcribe' };
+    const lg = $('asrlang').value; if (lg) opts.language = lg;
+    let out;
+    try { out = await asrPipe(pcm, opts); }
+    catch (e) {
+      if (asrDevice !== 'webgpu') throw e;
+      asrGpuBroken = true; msg.textContent = T('asrload');
+      asrPipe = await asrLoad(tf, model, 'wasm', bar); asrDevice = 'wasm'; asrKey = model + '|wasm';
+      out = await asrPipe(pcm, opts);
+    }
     const words = [];
-    (out.chunks || []).forEach((c) => { const w = (c.text || '').trim(); if (!w) return; const s = c.timestamp[0] || 0, e = c.timestamp[1] == null ? s + 0.3 : c.timestamp[1]; words.push({ w, start: s, end: Math.max(e, s + 0.1) }); });
+    (out.chunks || []).forEach((c) => {
+      const w = String(c.text || '').trim(); if (!w) return;
+      let s = Number(c.timestamp && c.timestamp[0]), e = Number(c.timestamp && c.timestamp[1]);
+      if (!isFinite(s)) s = 0;
+      if (!isFinite(e) || e < s) e = s + 0.3;
+      words.push({ w, start: Math.max(0, s), end: Math.max(e, s + 0.05) });
+    });
     if (!words.length) throw new Error('no words');
     const lyr = $('lyrics').value.trim();
-    if (lyr) { const al = LCVCore.alignLyrics(lyr, words, { split: true }); S.asrRel = al.words; S.asrInfo = T('asrok', al.matched, al.total); }
-    else { S.asrRel = words; S.asrInfo = T('asrdone', words.length); }
+    let rel;
+    if (lyr) {
+      const al = LCVCore.alignLyrics(lyr, words, { split: true, fuzzy: true });
+      rel = al.words; S.asrInfo = T('asrok', al.matched, al.total);
+    } else { rel = words; S.asrInfo = T('asrdone', words.length); }
+    rel = LCVCore.refineWordTimings(pcm, sr, rel, { maxShift: 0.16 });
+    const shift = pStart - S.start, inRange = [];
+    for (const w of rel) {
+      const s = w.start + shift, e = w.end + shift;
+      if (e <= -0.05 || s >= S.len + 0.05) continue;
+      const cs = Math.min(Math.max(0, s), S.len), ce = Math.min(Math.max(cs + 0.05, e), S.len);
+      if (ce - cs < 0.03) continue;
+      inRange.push({ w: w.w, start: LCVCore.round2(cs), end: LCVCore.round2(ce), line: w.line });
+    }
+    if (!inRange.length) throw new Error('no words in range');
+    S.asrRel = inRange;
     bar.style.width = '100%'; msg.className = 'hint ok'; msg.textContent = S.asrInfo; updateTimeMsg(); rebuild();
   } catch (err) { console.error(err); bar.style.width = '0'; msg.className = 'hint err'; msg.textContent = T('asrfail'); }
 });
@@ -377,6 +428,7 @@ function rebuild() {
     const W = +$('res').value, H = Math.round(W * 16 / 9 / 2) * 2;
     try {
       const mp = LCVCore.makeProject({ words: abs, presets: S.presets, preset: S.preset, start: S.start, dur: S.len, title: $('title').value || 'song', width: W, height: H, fps: 30 });
+      LCVCore.attachTypingSchedule(mp.project, rel);
       S.project = mp.project;
     } catch (e) { console.error(e); }
   }

@@ -20,5 +20,7 @@ jobs:
         run: python tests/smoke.py
       - name: Web app core matches the Python scripts
         run: node tests/web_core_test.js
+      - name: Web app timing accuracy helpers
+        run: node tests/web_accuracy_test.js
       - name: Web app smoke test (export an MP4 in headless Chromium)
         run: python tests/web_smoke.py

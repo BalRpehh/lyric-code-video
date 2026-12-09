@@ -435,6 +435,7 @@
   }
   function alignLyrics(lyricText, asr, opts) {
     const lyric = parseLyrics(lyricText, opts && opts.split);
+    if (opts && opts.fuzzy) return alignLyricsFuzzy(lyric, asr);
     const A = asr.map((w) => normW(w.w)), B = lyric.map(([w]) => normW(w));
     const t0 = new Array(B.length).fill(null), t1 = new Array(B.length).fill(null);
     let matched = 0;
@@ -453,6 +454,254 @@
     }
     const words = lyric.map(([w, l], k) => ({ w, start: round2(t0[k]), end: round2(Math.max(t1[k], t0[k] + 0.1)), line: l }));
     return { words, matched, total: B.length };
+  }
+
+  // ------------------------------------------------------------------ web-only alignment improvements
+  // The default alignLyrics path above intentionally mirrors align_lyrics.py byte for byte (tests/CLI).
+  // The web app opts into a stronger pass: fuzzy matching for misheard words inside the exact-match
+  // gaps, and length-weighted interpolation (instead of fixed 0.4 s steps) for words Whisper missed.
+  function editSim(a, b) {
+    if (a === b) return 1;
+    if (!a || !b) return 0;
+    const la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 2) return 0;
+    let prev = new Array(lb + 1), cur = new Array(lb + 1);
+    for (let j = 0; j <= lb; j++) prev[j] = j;
+    for (let i = 1; i <= la; i++) {
+      cur[0] = i;
+      for (let j = 1; j <= lb; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      const t = prev; prev = cur; cur = t;
+    }
+    return 1 - prev[lb] / Math.max(la, lb);
+  }
+  function gapMatches(B, A, b0, b1, a0, a1) {
+    const n = b1 - b0, m = a1 - a0;
+    if (n <= 0 || m <= 0) return [];
+    const sc = [], bt = [];
+    for (let i = 0; i <= n; i++) { sc.push(new Float64Array(m + 1)); bt.push(new Uint8Array(m + 1)); }
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= m; j++) {
+        let best = sc[i - 1][j], dir = 0;                     // 0 = skip a lyric word
+        if (sc[i][j - 1] > best + 1e-9) { best = sc[i][j - 1]; dir = 1; }   // 1 = skip an ASR word
+        const x = B[b0 + i - 1], y = A[a0 + j - 1];
+        const sim = editSim(x, y);
+        const ok = sim === 1 || (Math.min(x.length, y.length) >= 4 && sim >= 0.7);
+        if (ok) {
+          const v = sc[i - 1][j - 1] + (sim === 1 ? 1.25 : sim);
+          if (v > best + 1e-9) { best = v; dir = 2; }
+        }
+        sc[i][j] = best; bt[i][j] = dir;
+      }
+    }
+    const out = []; let i = n, j = m;
+    while (i > 0 && j > 0) {
+      const d = bt[i][j];
+      if (d === 2) { out.push([b0 + i - 1, a0 + j - 1]); i--; j--; }
+      else if (d === 1) j--; else i--;
+    }
+    return out.reverse();
+  }
+  function alignLyricsFuzzy(lyric, asr) {
+    const A = [], AI = [];
+    asr.forEach((w, i) => { const n = normW(w.w || ''); if (n) { A.push(n); AI.push(i); } });
+    const B = lyric.map(([w]) => normW(w));
+    const pairs = [];
+    let lastB = -1, lastA = -1;
+    for (const [bi, aj, size] of matchingBlocks(B, A)) {
+      pairs.push(...gapMatches(B, A, lastB + 1, bi, lastA + 1, aj));
+      for (let k = 0; k < size; k++) pairs.push([bi + k, aj + k]);
+      lastB = bi + size - 1; lastA = aj + size - 1;
+    }
+    pairs.push(...gapMatches(B, A, lastB + 1, B.length, lastA + 1, A.length));
+    pairs.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+
+    const t0 = new Array(B.length).fill(null), t1 = new Array(B.length).fill(null);
+    let matched = 0, lenSum = 0;
+    for (const [bi, ai] of pairs) {
+      if (bi < 0 || bi >= B.length || t0[bi] != null || !asr[AI[ai]]) continue;
+      const a = asr[AI[ai]];
+      t0[bi] = +a.start;
+      t1[bi] = a.end == null ? +a.start + 0.3 : +a.end;
+      matched++; lenSum += Math.max(1, B[bi].length);
+    }
+    const durs = [];
+    for (let k = 0; k < B.length; k++) if (t0[k] != null) durs.push(Math.max(0.1, t1[k] - t0[k]));
+    durs.sort((x, y) => x - y);
+    const medDur = durs.length ? durs[durs.length >> 1] : 0.32;
+    const avgLen = matched ? lenSum / matched : 4;
+
+    let i = 0;
+    while (i < B.length) {
+      if (t0[i] != null) { i++; continue; }
+      let j = i; while (j < B.length && t0[j] == null) j++;
+      const n = j - i, wts = []; let wsum = 0;
+      for (let k = i; k < j; k++) { const w = Math.max(1, B[k].length) + 1.5; wts.push(w); wsum += w; }
+      const prevEnd = i > 0 ? t1[i - 1] : null;
+      const nextStart = j < B.length ? t0[j] : null;
+      if (prevEnd != null && nextStart != null) {
+        // both neighbours known: share the real gap, longer words get more time
+        const span = Math.max(0.01, nextStart - prevEnd);
+        let cur = prevEnd;
+        for (let k = i; k < j; k++) {
+          const d = span * wts[k - i] / wsum;
+          t0[k] = cur; t1[k] = cur + Math.max(0.08, d - 0.03); cur += d;
+        }
+      } else if (prevEnd != null) {
+        // only the previous word is known: continue at the local measured rate
+        let cur = prevEnd;
+        for (let k = i; k < j; k++) {
+          const d = Math.max(0.14, medDur * wts[k - i] / (avgLen + 1.5));
+          t0[k] = cur; t1[k] = cur + d - 0.03; cur += d;
+        }
+      } else if (nextStart != null) {
+        // only the next word is known: lay the run out backwards and compress if needed
+        const base = wts.map((w) => Math.max(0.14, medDur * w / (avgLen + 1.5)));
+        const total = base.reduce((a, b) => a + b, 0);
+        let cur = Math.max(0, nextStart - total);
+        const span = Math.max(0.001, nextStart - cur), scale = total > 0 ? span / total : 1;
+        for (let k = i; k < j; k++) {
+          const d = base[k - i] * scale;
+          t0[k] = cur; t1[k] = cur + Math.max(0.06, d - 0.03); cur += d;
+        }
+      } else {
+        let cur = 0.05;
+        for (let k = i; k < j; k++) {
+          const d = Math.max(0.18, medDur * wts[k - i] / (avgLen + 1.5));
+          t0[k] = cur; t1[k] = cur + d - 0.03; cur += d;
+        }
+      }
+      i = j;
+    }
+    for (let k = 0; k < B.length; k++) {
+      t0[k] = Math.max(0, t0[k]);
+      t1[k] = Math.max(t0[k] + 0.1, t1[k] == null ? t0[k] + 0.3 : t1[k]);
+      if (k + 1 < B.length && t0[k + 1] != null) t1[k] = Math.min(t1[k], Math.max(t0[k] + 0.1, t0[k + 1] - 0.01));
+    }
+    const words = lyric.map(([w, l], k) => ({ w, start: round2(t0[k]), end: round2(Math.max(t1[k], t0[k] + 0.1)), line: l }));
+    return { words, matched, total: B.length, fuzzy: true };
+  }
+
+  // Snap word starts to nearby energy onsets (10 ms hop). Whisper word stamps are often 100-200 ms
+  // late/early; if there is no clear onset the original timestamp is kept. PCM and times share a clock.
+  function refineWordTimings(pcm, sampleRate, words, opts) {
+    const out = words.map((w) => Object.assign({}, w));
+    if (!pcm || !pcm.length || !out.length || !(sampleRate > 0)) return out;
+    const maxShift = opts && opts.maxShift != null ? opts.maxShift : 0.16;
+    const hop = Math.max(1, Math.round(sampleRate * 0.01));
+    const frame = Math.max(hop, Math.round(sampleRate * 0.032));
+    const n = Math.max(2, Math.ceil(pcm.length / hop));
+    const env = new Float32Array(n);
+    let hp = 0, prev = 0, maxEnv = 0;
+    for (let i = 0; i < n; i++) {
+      const a = i * hop, b = Math.min(pcm.length, a + frame);
+      let s = 0;
+      for (let j = a; j < b; j++) { const x = pcm[j]; hp = x - prev + 0.995 * hp; prev = x; s += hp * hp; }
+      env[i] = Math.sqrt(s / Math.max(1, b - a));
+      if (env[i] > maxEnv) maxEnv = env[i];
+    }
+    if (maxEnv <= 1e-7) return out;
+    const od = new Float32Array(n);
+    for (let i = 1; i < n; i++) od[i] = Math.max(0, env[i] - env[i - 1]);
+    const os = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = od[i > 0 ? i - 1 : 0], b = od[i], c = od[i + 1 < n ? i + 1 : i];
+      os[i] = (a + 2 * b + c) / 4 / maxEnv;
+    }
+    const dur = pcm.length / sampleRate;
+    out.forEach((w, k) => {
+      const s = Number(w.start);
+      if (!isFinite(s)) return;
+      const lo = Math.max(0, Math.floor((s - maxShift) * sampleRate / hop));
+      const hi = Math.min(n - 1, Math.ceil((s + maxShift) * sampleRate / hop));
+      if (hi <= lo) return;
+      let mean = 0;
+      for (let i = lo; i <= hi; i++) mean += os[i];
+      mean /= hi - lo + 1;
+      let vr = 0;
+      for (let i = lo; i <= hi; i++) { const d = os[i] - mean; vr += d * d; }
+      const sd = Math.sqrt(vr / (hi - lo + 1));
+      let best = -1, bestScore = 0;
+      for (let i = lo; i <= hi; i++) {
+        const dt = i * hop / sampleRate - s;
+        const v = os[i] * Math.exp(-(dt * dt) / (2 * 0.09 * 0.09));
+        if (v > bestScore) { bestScore = v; best = i; }
+      }
+      if (best < 0 || os[best] < 0.05) return;
+      if (os[best] < mean + 0.9 * sd) return;            // no clear onset: trust Whisper
+      const ns = best * hop / sampleRate;
+      if (Math.abs(ns - s) > maxShift) return;
+      w.start = Math.max(0, Math.min(dur, ns));
+    });
+    let prevStart = -1;
+    for (const w of out) {
+      if (!(w.start >= prevStart + 0.02)) w.start = prevStart + 0.02;
+      prevStart = w.start;
+    }
+    for (let k = 0; k < out.length; k++) {
+      const next = k + 1 < out.length ? out[k + 1].start : Infinity;
+      const od0 = Number(words[k].end) - Number(words[k].start);
+      const origDur = isFinite(od0) && od0 > 0 ? od0 : 0.3;
+      let e = out[k].start + Math.max(0.1, Math.min(1.5, origDur));
+      if (next > out[k].start + 0.1) e = Math.min(e, next);
+      out[k].start = round2(out[k].start); out[k].end = round2(e);
+    }
+    return out;
+  }
+
+  // Attach a per-character typing schedule to each chunk (`ct`). The renderer uses it so every
+  // character of a word lands inside that word's real audio window instead of spreading characters
+  // linearly across a whole phrase. `words` must be in project time (clip start already removed).
+  function attachTypingSchedule(project, words) {
+    if (!project || !project.lines || !words || !words.length) return project;
+    for (const line of project.lines) {
+      if (line.blank || !line.chunks) continue;
+      for (const c of line.chunks) {
+        if (c.w == null || !c.text) continue;
+        const r = Array.isArray(c.w) ? c.w : [c.w, c.w];
+        const a = r[0], b = r[1];
+        if (!(a >= 0 && b < words.length && b >= a)) continue;
+        const want = b - a + 1;
+        let toks = null;
+        // quoted phrases are space separated; identifier chunks join words with dots
+        for (const rx of [/\S+/g, /[^\s.]+/g]) {
+          const t = []; let m;
+          while ((m = rx.exec(c.text))) t.push({ s: m.index, e: m.index + m[0].length });
+          if (t.length === want) { toks = t; break; }
+        }
+        if (!toks) continue;                          // unexpected token layout: keep linear typing
+        const times = new Array(c.text.length).fill(null);
+        let ok = true;
+        for (let k = 0; k < toks.length; k++) {
+          const w = words[a + k], tok = toks[k];
+          if (!w || !isFinite(w.start) || !isFinite(w.end)) { ok = false; break; }
+          const len = tok.e - tok.s, d = Math.max(0.05, w.end - w.start);
+          for (let j = 0; j < len; j++) times[tok.s + j] = w.start + d * (j / len);
+        }
+        if (!ok) continue;
+        // spaces/punctuation between words appear together with the next word
+        let next = null;
+        for (let j = times.length - 1; j >= 0; j--) {
+          if (times[j] == null) { if (next != null) times[j] = next; }
+          else next = times[j];
+        }
+        let first = null;
+        for (let j = 0; j < times.length; j++) if (times[j] != null) { first = times[j]; break; }
+        if (first == null) continue;
+        for (let j = 0; j < times.length; j++) { if (times[j] == null) times[j] = first; else break; }
+        const lo = c.t0 == null ? 0 : c.t0, hi = c.t1 == null ? Infinity : c.t1;
+        let last = lo;
+        for (let j = 0; j < times.length; j++) {
+          let v = times[j];
+          if (v < lo) v = lo;
+          if (v > hi) v = hi;
+          if (v < last) v = last;
+          times[j] = Math.round(v * 1000) / 1000;
+          last = times[j];
+        }
+        c.ct = times;
+      }
+    }
+    return project;
   }
 
   // ------------------------------------------------------------------ timing helpers for the app (no ASR)
@@ -543,5 +792,5 @@
     return { story, project: built.project, warnings: built.warnings };
   }
 
-  return { resolvePreset, draftStory, buildProject, alignLyrics, matchingBlocks, parseLyrics, linesOf, splitPhrases, wordsFromTaps, wordsEven, makeProject, PyRandom, md5hex, round2 };
+  return { resolvePreset, draftStory, buildProject, alignLyrics, alignLyricsFuzzy, refineWordTimings, attachTypingSchedule, matchingBlocks, parseLyrics, linesOf, splitPhrases, wordsFromTaps, wordsEven, makeProject, PyRandom, md5hex, round2 };
 });

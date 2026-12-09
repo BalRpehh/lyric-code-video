@@ -193,10 +193,12 @@ Tanpa Python, tanpa instal. Buka aplikasi web, pilih lagu, tempel lirik, ketuk m
 | --- | --- | --- |
 | Instalasi | tidak ada | Python + dependensi |
 | HP | ✅ (disarankan Chrome Android) | ❌ |
-| Timing kata | ketuk (akurat), Otomatis (AI, eksperimental) atau Rata | otomatis dengan Whisper |
+| Timing kata | ketuk (akurat), Otomatis (Whisper, pakai GPU kalau tersedia) atau Rata | otomatis dengan Whisper |
 | Kualitas | 540p / 720p / 1080p, dirender di browser | 1080p, dirender ffmpeg |
 
 Semua berjalan di perangkatmu, tidak ada yang diunggah. Biarkan layar tetap menyala saat merender. Browser perlu WebCodecs (Chrome, Edge, Chrome Android atau Safari terbaru).
+
+Timing Otomatis menjalankan Whisper di WebGPU kalau didukung (kalau tidak, WASM), dengan model tiny/base/small. Awal kata digeser ke onset audio terdekat, kata lirik yang mirip tetap dicocokkan, dan animasi mengetik mengikuti waktu tiap kata, bukan dibagi rata sepanjang frasa.
 
 > Mau di-host sendiri: *Settings → Pages → Deploy from a branch → `main` / `(root)`*, lalu buka `/web/`.
 
