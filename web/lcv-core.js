@@ -648,6 +648,19 @@
     return out;
   }
 
+  // Decode window for Whisper. Transformers.js uses 30 s windows with 5 s of overlap on each side
+  // (a 20 s jump), so a new full encoder pass starts as soon as the padded audio passes 30/50/70 s.
+  // Padding a 30 s clip to 31 s would double the work just for 1 s of context, so only pad inside
+  // the current chunk budget.
+  function asrWindow(start, len, songDur) {
+    len = Math.max(0.25, +len || 0);
+    const cap = len <= 30 ? 30 : 30 + Math.ceil((len - 30) / 20) * 20;
+    const pad = Math.min(0.5, Math.max(0, (cap - len) / 2 - 1e-3));
+    const a = Math.max(0, start - pad);
+    const b = Math.min(songDur == null ? Infinity : songDur, start + len + pad);
+    return { start: a, end: b, len: Math.max(0.25, b - a), pad };
+  }
+
   // Attach a per-character typing schedule to each chunk (`ct`). The renderer uses it so every
   // character of a word lands inside that word's real audio window instead of spreading characters
   // linearly across a whole phrase. `words` must be in project time (clip start already removed).
@@ -792,5 +805,5 @@
     return { story, project: built.project, warnings: built.warnings };
   }
 
-  return { resolvePreset, draftStory, buildProject, alignLyrics, alignLyricsFuzzy, refineWordTimings, attachTypingSchedule, matchingBlocks, parseLyrics, linesOf, splitPhrases, wordsFromTaps, wordsEven, makeProject, PyRandom, md5hex, round2 };
+  return { resolvePreset, draftStory, buildProject, alignLyrics, alignLyricsFuzzy, refineWordTimings, asrWindow, attachTypingSchedule, matchingBlocks, parseLyrics, linesOf, splitPhrases, wordsFromTaps, wordsEven, makeProject, PyRandom, md5hex, round2 };
 });

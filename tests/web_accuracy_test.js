@@ -58,6 +58,17 @@ const raw = [
 const refined = core.refineWordTimings(pcm, sr, raw, { maxShift: 0.16 });
 for (let i = 0; i < bursts.length; i++) near(refined[i].start, bursts[i][0], 0.03, `refined start ${i}`);
 
+// ---- ASR decode padding never adds another 30 s Whisper chunk
+const chunks = (l) => 1 + (l > 30 ? Math.ceil((l - 30) / 20) : 0);
+for (const len of [5, 20, 29, 29.9, 30, 30.1, 45, 49.9, 50, 50.1, 55, 70, 70.1]) {
+  const win = core.asrWindow(10, len, 300);
+  ok(win.len >= len - 1e-9, `window ${len} keeps the whole clip`);
+  ok(chunks(win.len) <= chunks(len), `window ${len} did not add a chunk (${win.len})`);
+}
+near(core.asrWindow(10, 30, 300).pad, 0, 1e-9, '30 s clip is not padded');
+ok(core.asrWindow(10, 29, 300).len <= 30 + 1e-9, '29 s clip padded inside one chunk');
+near(core.asrWindow(10, 45, 300).len, 46, 1e-9, '45 s clip gets 1 s of context');
+
 // ---- typing schedule: monotonic, full length and inside the chunk window
 const words = core.wordsEven(core.linesOf('hello world\nfoo bar baz', true), 12);
 const mp = core.makeProject({ words, presets, preset: 'clean', start: 0, dur: 12, title: 'test', width: 720, height: 1280, fps: 30 });

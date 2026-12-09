@@ -27,6 +27,7 @@ const STR = {
     asrgo: 'Detect word timing', asrload: 'Loading the model…', asrrun: 'Listening to the song…', asrok: (m, t) => `Done. ${m}/${t} lyric words matched.`, asrdone: (n) => `Done. ${n} words detected.`,
     asr_tiny: 'Whisper tiny (~40 MB, fast)', asr_base: 'Whisper base (~80 MB, better)', asr_small: 'Whisper small (~250 MB, most accurate, slow)', asr_auto: 'Auto language',
     asrfail: 'Could not run the speech model here. Use “Tap along” instead.',
+    asrslow: 'still running on the CPU — tiny is much faster',
     capok: 'Your browser can create MP4 files.', capnoh264: 'This browser cannot encode H.264 video. Use Chrome or Edge (Android or computer).',
     capnoaac: 'No AAC encoder in this browser: the video is saved without sound. Add the song in Instagram or any editor.',
     exp: (p) => `Rendering ${Math.round(p * 100)}% · keep this screen on`, expdone: 'Done!', expfail: 'Export failed: ', aborted: 'Canceled.',
@@ -59,6 +60,7 @@ const STR = {
     asrgo: 'Deteksi timing kata', asrload: 'Memuat model…', asrrun: 'Mendengarkan lagu…', asrok: (m, t) => `Selesai. ${m}/${t} kata lirik cocok.`, asrdone: (n) => `Selesai. ${n} kata terdeteksi.`,
     asr_tiny: 'Whisper tiny (~40 MB, cepat)', asr_base: 'Whisper base (~80 MB, lebih baik)', asr_small: 'Whisper small (~250 MB, paling akurat, lambat)', asr_auto: 'Deteksi bahasa otomatis',
     asrfail: 'Model suara tidak bisa jalan di sini. Pakai “Ketuk” saja.',
+    asrslow: 'masih jalan di CPU — tiny jauh lebih cepat',
     capok: 'Browser kamu bisa membuat file MP4.', capnoh264: 'Browser ini tidak bisa meng-encode video H.264. Pakai Chrome atau Edge (Android atau komputer).',
     capnoaac: 'Browser ini tidak punya encoder AAC: video disimpan tanpa suara. Tambahkan lagunya di Instagram atau editor apa saja.',
     exp: (p) => `Merender ${Math.round(p * 100)}% · biarkan layar tetap menyala`, expdone: 'Selesai!', expfail: 'Ekspor gagal: ', aborted: 'Dibatalkan.',
@@ -330,7 +332,7 @@ $('tapundo').addEventListener('click', () => { S.taps.pop(); renderTapLines(LCVC
 $('tapclose').addEventListener('click', () => { S.tapLive = false; stopAll(); $('tap').classList.remove('on'); document.body.classList.remove('taplock'); updateTimeMsg(); rebuild(); });
 
 // ------------------------------------------------------------------ auto timing (Whisper in the browser, experimental)
-let asrPipe = null, asrKey = '', asrDevice = '', asrGpuBroken = false;
+let asrPipe = null, asrKey = '', asrDevice = '', asrGpuBroken = false, asrTimer = null;
 function asrProgress(bar, base, span) {
   return (p) => {
     if (!p || p.status !== 'progress' || p.progress == null) return;
@@ -361,15 +363,25 @@ $('asrgo').addEventListener('click', async () => {
       asrDevice = device; asrKey = model + '|' + device;
     }
 
-    // Whisper needs context around the cut: decode a little before/after, then shift times back.
-    const sr = 16000, pad = 0.5;
-    const pStart = Math.max(0, S.start - pad), pEnd = Math.min(S.buf.duration, S.start + S.len + pad);
-    const pLen = Math.max(0.25, pEnd - pStart);
+    // Whisper needs context around the cut, but never pad across a 30 s chunk boundary (that would
+    // make Transformers.js run a second full encoder pass for a few extra milliseconds of audio).
+    const sr = 16000;
+    const win = LCVCore.asrWindow(S.start, S.len, S.buf.duration);
+    const pStart = win.start, pEnd = win.end, pLen = win.len;
     const ctx = new OfflineAudioContext(1, Math.ceil(pLen * sr), sr), src = ctx.createBufferSource();
     src.buffer = S.buf; src.connect(ctx.destination); src.start(0, pStart, pLen);
     const pcm = (await ctx.startRendering()).getChannelData(0);
 
     msg.textContent = T('asrrun'); bar.style.width = '65%';
+    const modelTag = /tiny/i.test(model) ? 'tiny' : /small/i.test(model) ? 'small' : 'base';
+    const started = performance.now();
+    clearInterval(asrTimer);
+    asrTimer = setInterval(() => {
+      const s = Math.floor((performance.now() - started) / 1000);
+      const mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+      msg.textContent = `${T('asrrun')} ${mm}:${ss} · ${modelTag} · ${asrDevice === 'webgpu' ? 'GPU' : 'CPU'}`;
+      if (s >= 180 && asrDevice !== 'webgpu') msg.textContent += ' · ' + T('asrslow');
+    }, 1000);
     const opts = { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, task: 'transcribe' };
     const lg = $('asrlang').value; if (lg) opts.language = lg;
     let out;
@@ -406,8 +418,12 @@ $('asrgo').addEventListener('click', async () => {
     }
     if (!inRange.length) throw new Error('no words in range');
     S.asrRel = inRange;
+    clearInterval(asrTimer); asrTimer = null;
     bar.style.width = '100%'; msg.className = 'hint ok'; msg.textContent = S.asrInfo; updateTimeMsg(); rebuild();
-  } catch (err) { console.error(err); bar.style.width = '0'; msg.className = 'hint err'; msg.textContent = T('asrfail'); }
+  } catch (err) {
+    clearInterval(asrTimer); asrTimer = null;
+    console.error(err); bar.style.width = '0'; msg.className = 'hint err'; msg.textContent = T('asrfail');
+  }
 });
 
 // ------------------------------------------------------------------ build project + preview
