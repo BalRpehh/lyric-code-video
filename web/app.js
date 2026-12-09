@@ -23,8 +23,9 @@ const STR = {
     lyrcount: (n) => `${n} lines.`, lyrsplit: (a, b) => `${a} long lines were split into ${b} short phrases so the code stays readable.`,
     needlyr: 'Paste your lyrics first.', tapmsg: (n, t) => `${n} of ${t} lines tapped.`, tapnone: 'No taps yet. Press the pink button and tap along with the song.',
     evenmsg: 'Lines are spread evenly across the clip. Good for a quick look, but tapping or Auto is much better.',
-    automsg: 'Downloads a speech model the first time (needs internet). Uses the GPU when available. If lyrics are pasted they are aligned to what was heard.',
-    asrgo: 'Detect word timing', asrload: 'Loading the model…', asrrun: 'Listening to the song…', asrok: (m, t) => `Done. ${m}/${t} lyric words matched.`, asrdone: (n) => `Done. ${n} words detected.`,
+    automsg: 'Downloads a speech model the first time (needs internet). Your lyrics are matched to what was heard.',
+    autoneedlyr: 'Paste the real lyrics first. Auto only detects when each word is sung; without lyrics the video uses Whisper to guess the words, which often goes wrong on singing.',
+    asrgo: 'Detect word timing', asrload: 'Loading the model…', asrrun: 'Listening to the song…', asrok: (m, t) => `Done. ${m}/${t} lyric words matched.`, asrdone: (n) => `Done. ${n} words heard. Paste the real lyrics to use your own wording.`,
     asr_tiny: 'Whisper tiny (~40 MB, fast)', asr_base: 'Whisper base (~80 MB, better)', asr_small: 'Whisper small (~250 MB, most accurate, slow)', asr_auto: 'Auto language',
     asrdev_auto: 'Auto device', asrdev_cpu: 'CPU (safe)', asrdev_gpu: 'GPU (fast)',
     asrfail: 'Could not run the speech model here. Use “Tap along” instead.',
@@ -60,8 +61,9 @@ const STR = {
     lyrcount: (n) => `${n} baris.`, lyrsplit: (a, b) => `${a} baris panjang dipecah jadi ${b} frasa pendek supaya kodenya tetap enak dibaca.`,
     needlyr: 'Tempel liriknya dulu.', tapmsg: (n, t) => `${n} dari ${t} baris sudah diketuk.`, tapnone: 'Belum ada ketukan. Tekan tombol pink lalu ketuk mengikuti lagu.',
     evenmsg: 'Baris disebar rata di sepanjang klip. Cukup untuk lihat-lihat, tapi mengetuk atau Otomatis jauh lebih bagus.',
-    automsg: 'Pertama kali akan mengunduh model suara (butuh internet). Memakai GPU kalau tersedia. Kalau lirik ditempel, lirik dicocokkan dengan yang terdengar.',
-    asrgo: 'Deteksi timing kata', asrload: 'Memuat model…', asrrun: 'Mendengarkan lagu…', asrok: (m, t) => `Selesai. ${m}/${t} kata lirik cocok.`, asrdone: (n) => `Selesai. ${n} kata terdeteksi.`,
+    automsg: 'Pertama kali akan mengunduh model suara (butuh internet). Lirikmu dicocokkan dengan yang terdengar.',
+    autoneedlyr: 'Tempel lirik asli dulu. Auto hanya mendeteksi kapan tiap kata dinyanyikan; tanpa lirik, video memakai tebakan Whisper yang sering salah pada nyanyian.',
+    asrgo: 'Deteksi timing kata', asrload: 'Memuat model…', asrrun: 'Mendengarkan lagu…', asrok: (m, t) => `Selesai. ${m}/${t} kata lirik cocok.`, asrdone: (n) => `Selesai. ${n} kata terdengar. Tempel lirik asli untuk memakai kata-katamu sendiri.`,
     asr_tiny: 'Whisper tiny (~40 MB, cepat)', asr_base: 'Whisper base (~80 MB, lebih baik)', asr_small: 'Whisper small (~250 MB, paling akurat, lambat)', asr_auto: 'Deteksi bahasa otomatis',
     asrdev_auto: 'Perangkat otomatis', asrdev_cpu: 'CPU (aman)', asrdev_gpu: 'GPU (cepat)',
     asrfail: 'Model suara tidak bisa jalan di sini. Pakai “Ketuk” saja.',
@@ -297,7 +299,7 @@ function updateTimeMsg() {
   else if (S.method === 'even') el.textContent = T('evenmsg');
   else {
     const slow = /small/i.test($('asrmodel').value) && (S.len || 0) > 30;
-    el.textContent = S.asrInfo || (slow ? T('asrslowclip') : T('automsg'));
+    el.textContent = S.asrInfo || (!lines.length ? T('autoneedlyr') : (slow ? T('asrslowclip') : T('automsg')));
   }
 }
 $('asrmodel').addEventListener('change', updateTimeMsg);
@@ -456,6 +458,7 @@ function cancelAsr() {
 $('asrgo').addEventListener('click', async () => {
   if (asrBusy) { cancelAsr(); $('asrgo').disabled = true; return; }
   if (!S.buf) { toast(T('needsong')); return; }
+  if (!LCVCore.linesOf($('lyrics').value, true).length) { toast(T('needlyr')); $('lyrics').focus(); return; }
   const msg = $('asrmsg'), bar = $('asrbar'); msg.className = 'hint'; bar.style.width = '2%';
   asrBusy = true; asrCancel = false; setLabel('asrgo', T('cancel'));
   try {
