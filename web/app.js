@@ -30,7 +30,8 @@ const STR = {
     asrdev_auto: 'Auto device', asrdev_cpu: 'CPU (safe)', asrdev_gpu: 'GPU (fast)',
     asrfail: 'Could not run the speech model here. Use “Tap along” instead.',
     asrslow: 'still running on the CPU — tiny is much faster',
-    asrslowclip: 'Whisper small on a clip this long can take several minutes. Base is usually enough — and much faster. If the GPU feels slow, switch Device to CPU.',
+    asrslowclip: 'Whisper small is the reliable choice for singing; a 1-minute clip can take a few minutes. Base is faster but often misses the first verse. If the GPU feels slow, Auto retries on CPU.',
+    asrbasehint: 'Whisper base is fast but often misses words in singing. If the timing looks off, choose Whisper small and detect again.',
     asrgpuslow: 'GPU was too slow for this clip, retrying on CPU…',
     asrcancel: 'Canceling…',
     capok: 'Your browser can create MP4 files.', capnoh264: 'This browser cannot encode H.264 video. Use Chrome or Edge (Android or computer).',
@@ -68,7 +69,8 @@ const STR = {
     asrdev_auto: 'Perangkat otomatis', asrdev_cpu: 'CPU (aman)', asrdev_gpu: 'GPU (cepat)',
     asrfail: 'Model suara tidak bisa jalan di sini. Pakai “Ketuk” saja.',
     asrslow: 'masih jalan di CPU — tiny jauh lebih cepat',
-    asrslowclip: 'Whisper small untuk klip sepanjang ini bisa beberapa menit. Base biasanya sudah cukup — dan jauh lebih cepat. Kalau GPU terasa lambat, ganti Perangkat ke CPU.',
+    asrslowclip: 'Whisper small paling andal untuk nyanyian; klip 1 menit bisa beberapa menit. Base lebih cepat tapi sering melewatkan bait awal. Kalau GPU lambat, Auto akan mencoba lagi di CPU.',
+    asrbasehint: 'Whisper base cepat tapi sering melewatkan kata di nyanyian. Kalau timing terasa meleset, pilih Whisper small lalu deteksi ulang.',
     asrgpuslow: 'GPU terlalu lambat untuk klip ini, mencoba lagi di CPU…',
     asrcancel: 'Membatalkan…',
     capok: 'Browser kamu bisa membuat file MP4.', capnoh264: 'Browser ini tidak bisa meng-encode video H.264. Pakai Chrome atau Edge (Android atau komputer).',
@@ -237,7 +239,7 @@ async function loadAudioFile(f) {
   $('start').max = Math.max(0, Math.floor(S.songDur - 10)); $('start').value = 0; S.start = 0;
   $('len').max = Math.min(60, Math.floor(S.songDur)); S.len = Math.min(30, Math.floor(S.songDur)); $('len').value = S.len;
   $('partbox').hidden = false; $('wavecard').hidden = false; $('songinfo').className = 'hint';
-  S.taps = []; S.asrRel = null; S.asrInfo = '';
+  S.taps = []; clearAsrResult();
   $('result').hidden = true;
   updateSongInfo(); updateRanges(); updateTimeMsg(); rebuild();
 }
@@ -268,8 +270,8 @@ function updateRanges() {
   drawWave();
 }
 let rbTimer = null;
-['start', 'len'].forEach((id) => $(id).addEventListener('input', () => { updateRanges(); S.taps = []; S.asrRel = null; clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 250); }));
-$('lyrics').addEventListener('input', () => { updateLyrInfo(); S.taps = []; S.asrRel = null; clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 400); });
+['start', 'len'].forEach((id) => $(id).addEventListener('input', () => { updateRanges(); S.taps = []; clearAsrResult(); clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 250); }));
+$('lyrics').addEventListener('input', () => { updateLyrInfo(); S.taps = []; clearAsrResult(); clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 400); });
 $('title').addEventListener('input', () => { S.presetPicked = true; clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 400); });
 $('res').addEventListener('change', () => { S.presetPicked = true; rebuild(); });
 $('shift').addEventListener('input', () => { S.shift = +$('shift').value; $('shiftv').textContent = S.shift.toFixed(2) + ' s'; fillRange($('shift')); clearTimeout(rbTimer); rbTimer = setTimeout(rebuild, 150); });
@@ -298,8 +300,10 @@ function updateTimeMsg() {
   if (S.method === 'tap') el.textContent = S.taps.length ? T('tapmsg', S.taps.filter((t) => t != null).length, lines.length) : T('tapnone');
   else if (S.method === 'even') el.textContent = T('evenmsg');
   else {
-    const slow = /small/i.test($('asrmodel').value) && (S.len || 0) > 30;
-    el.textContent = S.asrInfo || (!lines.length ? T('autoneedlyr') : (slow ? T('asrslowclip') : T('automsg')));
+    const model = $('asrmodel').value;
+    const slow = /small/i.test(model) && (S.len || 0) > 30;
+    const fast = !/small|tiny/i.test(model) && (S.len || 0) > 30;
+    el.textContent = S.asrInfo || (!lines.length ? T('autoneedlyr') : (slow ? T('asrslowclip') : (fast ? T('asrbasehint') : T('automsg'))));
   }
 }
 $('asrmodel').addEventListener('change', updateTimeMsg);
@@ -350,6 +354,14 @@ let asrDevice = '', asrGpuBroken = false, asrTimer = null, asrStarted = 0, asrMo
 let asrBusy = false, asrGpuName = '', asrCancel = false, asrGpuTimer = null;
 let asrWorker = null, asrPending = null, asrRunId = 0;
 
+// A timing result is only valid for the lyrics and clip it was detected from. Clear the old
+// "Done" message when either changes, so an Even/Tap export cannot silently reuse stale timing.
+function clearAsrResult() {
+  S.asrRel = null; S.asrInfo = '';
+  if (asrBusy) return;
+  const m = $('asrmsg'); if (m) { m.className = 'hint'; m.textContent = ''; }
+}
+
 // A software WebGPU adapter (SwiftShader/WARP) is slower than plain WASM, so skip it.
 async function pickAsrDevice() {
   if (!navigator.gpu || asrGpuBroken) return 'wasm';
@@ -365,12 +377,12 @@ async function pickAsrDevice() {
 }
 
 function asrStopTimer() { clearInterval(asrTimer); asrTimer = null; clearTimeout(asrGpuTimer); asrGpuTimer = null; }
-function asrGpuWatchStart() {
+function asrGpuWatchStart(perWindow) {
   clearTimeout(asrGpuTimer); asrGpuTimer = null;
   if (asrDevice !== 'webgpu') return;
-  // If a GPU needs this long for a clip, CPU is almost always faster (and a hardware
-  // problem, e.g. driver fallback, should not cost the user ten minutes).
-  const secs = Math.max(90, Math.min(240, Math.ceil((S.len || 60) * 1.5)));
+  // A GPU that needs more than a minute for one 15 s window is slower than WASM here.
+  // The total budget only covers the gap before the first window message arrives.
+  const secs = perWindow ? 60 : Math.max(90, Math.min(240, Math.ceil((S.len || 60) * 1.5)));
   asrGpuTimer = setTimeout(() => {
     asrGpuTimer = null;
     if (!asrBusy || asrCancel || asrDevice !== 'webgpu' || !asrPending) return;
@@ -419,6 +431,14 @@ function asrWorkerMessage(e) {
     asrGpuWatchStart();
     return;
   }
+  if (d.type === 'window') {
+    if (d.device) asrDevice = d.device;
+    const total = Math.max(1, +d.total || 1), idx = Math.max(0, +d.index || 0);
+    $('asrbar').style.width = (62 + 33 * ((idx + 0.5) / total)).toFixed(1) + '%';
+    if (!asrTimer) asrTimerStart(asrTargetModel);
+    asrGpuWatchStart(true);
+    return;
+  }
   const p = asrPending;
   if (!p || d.id !== p.id) return;
   asrPending = null;
@@ -435,7 +455,7 @@ function runAsr(payload) {
     const id = ++asrRunId;
     asrPending = { id, resolve, reject };
     if (!asrWorker) {
-      asrWorker = new Worker('asr-worker.js?v=2', { type: 'module' });
+      asrWorker = new Worker('asr-worker.js?v=3', { type: 'module' });
       asrWorker.onmessage = asrWorkerMessage;
       asrWorker.onerror = (e) => {
         const p = asrPending; asrPending = null;
@@ -443,7 +463,7 @@ function runAsr(payload) {
         if (p) p.reject(new Error((e && e.message) || 'worker'));
       };
     }
-    asrWorker.postMessage(Object.assign({ type: 'run', id }, payload));
+    asrWorker.postMessage(Object.assign({ type: 'run', id, sr: 16000 }, payload));
   });
 }
 function cancelAsr() {
@@ -526,6 +546,7 @@ $('asrgo').addEventListener('click', async () => {
     if (!inRange.length) throw new Error('no words in range');
     if (asrCancel) { bar.style.width = '0'; msg.className = 'hint'; msg.textContent = T('aborted'); return; }
     S.asrRel = inRange;
+    S.method = 'auto'; markMethod();
     asrStopTimer();
     bar.style.width = '100%'; msg.className = 'hint ok'; msg.textContent = S.asrInfo; updateTimeMsg(); rebuild();
   } catch (err) {
