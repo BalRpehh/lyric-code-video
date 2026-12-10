@@ -648,10 +648,9 @@
     return out;
   }
 
-  // Decode window for Whisper. Transformers.js uses 30 s windows with 5 s of overlap on each side
-  // (a 20 s jump), so a new full encoder pass starts as soon as the padded audio passes 30/50/70 s.
-  // Padding a 30 s clip to 31 s would double the work just for 1 s of context, so only pad inside
-  // the current chunk budget.
+  // Decode window for Auto timing. The worker cuts this audio into 15 s slices, so padding
+  // here only adds a little context at the clip edges; it stays inside Transformers.js's
+  // 30 s encoder chunk for short clips.
   function asrWindow(start, len, songDur) {
     len = Math.max(0.25, +len || 0);
     const cap = len <= 30 ? 30 : 30 + Math.ceil((len - 30) / 20) * 20;
